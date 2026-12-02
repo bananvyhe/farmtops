@@ -44,6 +44,7 @@ onMounted(async () => {
   }
 
   try {
+    await router.isReady()
     await loadSession()
     if (sessionState.authenticated && currentPath.value === "/login") {
       router.replace(sessionState.user?.role === "admin" ? "/admin" : "/profile")
