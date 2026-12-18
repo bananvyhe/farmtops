@@ -1,0 +1,41 @@
+require "test_helper"
+require "securerandom"
+
+class GameIntelligenceGameMatcherTest < ActiveSupport::TestCase
+  setup do
+    @source = NewsSource.create!(name: SecureRandom.hex(8), base_url: "https://example.com")
+    @section = @source.news_sections.create!(name: "Main", url: "https://example.com/news")
+  end
+
+  def article(title)
+    @section.news_articles.create!(news_source: @source, title: title, source_title: title,
+      canonical_url: "https://example.com/#{SecureRandom.hex(8)}", content_hash: SecureRandom.hex(8),
+      fetched_at: Time.current, translation_status: :translated)
+  end
+
+  def game(name)
+    Game.create!(name: name, slug: SecureRandom.hex(8))
+  end
+
+  test "matches aliases and leaves repeated calls unchanged" do
+    target = game("Example Adventure")
+    target.game_aliases.create!(name: "EA 2")
+    news = article("EA 2")
+    2.times { GameIntelligence::GameMatcher.new(article: news).call }
+    assert_equal target, news.reload.news_article_game.game
+  end
+
+  test "ambiguous aliases require review and can be resolved" do
+    first = game("First")
+    second = game("Second")
+    [first, second].each { |item| item.game_aliases.create!(name: "Shared Name") }
+    news = article("Shared Name")
+    GameIntelligence::GameMatcher.new(article: news).call
+    review = news.reload.game_match_review
+    assert_equal 2, review.candidates.size
+    assert_nil news.news_article_game
+    review.resolve!(second)
+    assert_equal second, news.reload.news_article_game.game
+    assert review.reload.resolved?
+  end
+end

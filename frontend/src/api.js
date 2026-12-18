@@ -73,6 +73,10 @@ export const api = {
   createShard: (gameId) => request(`/api/games/${gameId}/shard`, { method: "POST" }),
   unfollowGame: (gameId) => request(`/api/games/${gameId}/follow`, { method: "DELETE" }),
   searchGames: (params = {}) => request(withQuery("/api/games/search", params)),
+  gameIntelligence: (id) => request(`/api/games/${id}/intelligence`),
+  adminGameIntelligence: () => request("/api/admin/game_intelligence"),
+  saveGameIntelligence: (path, payload = {}, method = "POST") =>
+    request(`/api/admin/game_intelligence/${path}`, { method, body: JSON.stringify(payload) }),
   dashboard: () => request("/api/dashboard"),
   createPayment: (payload) => request("/api/payments", { method: "POST", body: JSON.stringify(payload) }),
   getPayment: (id) => request(`/api/payments/${id}`),

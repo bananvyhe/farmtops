@@ -1,0 +1,65 @@
+module GameIntelligence
+  class GameMatcher
+    AUTO_THRESHOLD = 0.9
+    MINIMUM_GAP = 0.08
+
+    def initialize(article:)
+      @article = article
+    end
+
+    def call
+      candidates = candidates_for_article
+      article.with_lock do
+        return if article.reload.news_article_game.present? || article.game_match_review.present?
+
+        best, second = candidates
+        if best && best.fetch("score") >= AUTO_THRESHOLD &&
+            (!second || best.fetch("score") - second.fetch("score") >= MINIMUM_GAP)
+          game = Game.find(best.fetch("game_id"))
+          article.create_news_article_game!(game: game, request_id: "matcher:#{article.id}",
+            identified_game_name: game.name, slug: game.slug, confidence: best.fetch("score"),
+            model: "name_matcher", raw_response: { "candidates" => candidates })
+        else
+          article.create_game_match_review!(candidates: candidates)
+        end
+      end
+    end
+
+    def candidates_for_article
+      title = normalize(article.source_title.presence || article.title)
+      preview = normalize(article.source_preview_text.presence || article.preview_text)
+      body = normalize(article.source_body_text.presence || article.body_text)
+      candidates = []
+      Game.includes(:game_aliases).find_each do |game|
+        names = [game.name, *game.game_aliases.map(&:name)].map { |name| normalize(name) }.reject(&:blank?).uniq
+        score = names.map do |name|
+          if title == name
+            1.0
+          elsif contains?(title, name)
+            0.96
+          elsif contains?(preview, name)
+            0.82
+          elsif contains?(body, name)
+            0.70
+          else
+            0
+          end
+        end.max.to_f
+        candidates << { "game_id" => game.id, "name" => game.name, "score" => score } if score.positive?
+      end
+      candidates.sort_by { |candidate| [-candidate.fetch("score"), candidate.fetch("game_id")] }.first(10)
+    end
+
+    private
+
+    attr_reader :article
+
+    def normalize(value)
+      GameAlias.normalize(value)
+    end
+
+    def contains?(text, name)
+      " #{text} ".include?(" #{name} ")
+    end
+  end
+end

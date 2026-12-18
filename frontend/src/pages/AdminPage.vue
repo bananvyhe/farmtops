@@ -2,6 +2,7 @@
 import { onMounted, reactive, ref } from "vue"
 import { api } from "../api"
 import { sessionState } from "../useSession"
+import GameIntelligenceAdmin from "../components/GameIntelligenceAdmin.vue"
 
 const users = ref([])
 const tariffs = ref([])
@@ -100,6 +101,7 @@ onMounted(loadAdmin)
 
 <template>
   <main class="page-grid" v-if="sessionState.user?.role === 'admin'">
+    <GameIntelligenceAdmin />
     <section class="card card-wide">
       <h2>Новости</h2>
       <button :disabled="queueBusy" @click="kickNewsQueue">{{ queueBusy ? "Запуск…" : "Пинок очереди" }}</button>

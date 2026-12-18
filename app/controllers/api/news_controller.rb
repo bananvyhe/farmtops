@@ -33,7 +33,15 @@ module Api
 
       bookmarked_game_ids = news_game_bookmark_ids_for([article.news_article_game&.game_id].compact)
       game_bookmark_counts = news_game_bookmark_counts_for([article.news_article_game&.game_id].compact)
-      render json: { article: news_article_payload(article, read: news_article_read?(article), bookmarked_game_ids:, game_bookmark_counts:, include_body_html: true, include_article_image: true, include_preview_image: false) }
+      snapshot = article.news_game_snapshot&.game_snapshot
+      payload = news_article_payload(article, read: news_article_read?(article), bookmarked_game_ids:, game_bookmark_counts:, include_body_html: true, include_article_image: true, include_preview_image: false)
+      steam_stats = GameIntelligence::LatestSteamStats.new(game: article.news_article_game&.game).call
+      steam_reviews = GameIntelligence::LatestSteamReviews.new(game: article.news_article_game&.game).call
+      render json: { article: payload.merge(
+        intelligence_snapshot: snapshot && { captured_at: snapshot.captured_at, metrics: snapshot.metrics },
+        steam_stats: steam_stats,
+        steam_reviews: steam_reviews
+      ) }
     end
 
     def reads

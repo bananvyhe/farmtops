@@ -41,6 +41,7 @@ Rails.application.routes.draw do
     post "games/:game_id/shard", to: "shards#create"
     delete "games/:game_id/follow", to: "games#unfollow"
     get "games/search", to: "games#search"
+    get "games/:game_id/intelligence", to: "game_intelligence#show"
     resource :dashboard, only: :show, controller: :dashboard
     resources :payment_transactions, path: "payments", only: %i[create show]
     resources :news, only: %i[index show] do
@@ -53,6 +54,15 @@ Rails.application.routes.draw do
     end
 
     namespace :admin do
+      get "game_intelligence", to: "game_intelligence#index"
+      post "game_intelligence/source", to: "game_intelligence#save_source"
+      post "game_intelligence/profile", to: "game_intelligence#save_profile"
+      delete "game_intelligence/profile/:id", to: "game_intelligence#delete_profile"
+      post "game_intelligence/alias", to: "game_intelligence#save_alias"
+      delete "game_intelligence/alias/:id", to: "game_intelligence#delete_alias"
+      post "game_intelligence/review/:id", to: "game_intelligence#resolve_review"
+      delete "game_intelligence/review/:id", to: "game_intelligence#dismiss_review"
+      post "game_intelligence/run/:id", to: "game_intelligence#retry_run"
       post "news_queue/kick", to: "news_queue#kick"
       resources :users, only: %i[index update destroy]
       resources :tariffs, only: %i[index create update destroy]

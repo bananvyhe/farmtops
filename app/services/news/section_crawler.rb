@@ -292,6 +292,7 @@ module News
 
       existing = find_existing_article(article_data)
       if existing.present?
+        GameIntelligence::NewsTrigger.enqueue_if_fresh(existing)
         unique_keys.each { |key| seen_keys << key }
         return { saved: false, duplicate: true }
       end

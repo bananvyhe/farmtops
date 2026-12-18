@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.0].define(version: 2026_09_22_000000) do
+ActiveRecord::Schema[8.0].define(version: 2026_12_18_003000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -25,6 +25,125 @@ ActiveRecord::Schema[8.0].define(version: 2026_09_22_000000) do
     t.datetime "updated_at", null: false
     t.index ["payment_transaction_id"], name: "index_balance_ledger_entries_on_payment_transaction_id"
     t.index ["user_id"], name: "index_balance_ledger_entries_on_user_id"
+  end
+
+  create_table "game_aliases", force: :cascade do |t|
+    t.bigint "game_id", null: false
+    t.string "name", null: false
+    t.string "normalized_name", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["game_id", "normalized_name"], name: "index_game_aliases_on_game_id_and_normalized_name", unique: true
+    t.index ["game_id"], name: "index_game_aliases_on_game_id"
+    t.index ["normalized_name"], name: "index_game_aliases_on_normalized_name"
+  end
+
+  create_table "game_collection_runs", force: :cascade do |t|
+    t.bigint "news_article_id", null: false
+    t.bigint "game_source_profile_id", null: false
+    t.string "collector", null: false
+    t.string "status", default: "pending", null: false
+    t.datetime "started_at"
+    t.datetime "finished_at"
+    t.text "error"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["game_source_profile_id"], name: "index_game_collection_runs_on_game_source_profile_id"
+    t.index ["news_article_id", "game_source_profile_id", "collector"], name: "idx_game_collection_runs_trigger", unique: true
+    t.index ["news_article_id"], name: "index_game_collection_runs_on_news_article_id"
+  end
+
+  create_table "game_data_sources", force: :cascade do |t|
+    t.string "key", null: false
+    t.string "name", null: false
+    t.jsonb "config", default: {}, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["key"], name: "index_game_data_sources_on_key", unique: true
+  end
+
+  create_table "game_events", force: :cascade do |t|
+    t.bigint "game_id", null: false
+    t.bigint "game_source_profile_id"
+    t.string "kind", null: false
+    t.string "external_id"
+    t.datetime "occurred_at", null: false
+    t.jsonb "metadata", default: {}, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["game_id", "occurred_at"], name: "index_game_events_on_game_id_and_occurred_at"
+    t.index ["game_id"], name: "index_game_events_on_game_id"
+    t.index ["game_source_profile_id", "external_id"], name: "idx_game_events_profile_external", unique: true, where: "((game_source_profile_id IS NOT NULL) AND (external_id IS NOT NULL))"
+    t.index ["game_source_profile_id"], name: "index_game_events_on_game_source_profile_id"
+  end
+
+  create_table "game_match_reviews", force: :cascade do |t|
+    t.bigint "news_article_id", null: false
+    t.bigint "resolved_game_id"
+    t.string "status", default: "pending", null: false
+    t.jsonb "candidates", default: [], null: false
+    t.datetime "reviewed_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["news_article_id"], name: "index_game_match_reviews_on_news_article_id", unique: true
+    t.index ["resolved_game_id"], name: "index_game_match_reviews_on_resolved_game_id"
+  end
+
+  create_table "game_metric_definitions", force: :cascade do |t|
+    t.string "key", null: false
+    t.string "name", null: false
+    t.string "unit", null: false
+    t.jsonb "metadata", default: {}, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["key"], name: "index_game_metric_definitions_on_key", unique: true
+  end
+
+  create_table "game_metric_observations", force: :cascade do |t|
+    t.bigint "game_source_profile_id", null: false
+    t.bigint "game_metric_definition_id", null: false
+    t.decimal "value", precision: 24, scale: 8, null: false
+    t.datetime "observed_at", null: false
+    t.jsonb "metadata", default: {}, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["game_metric_definition_id"], name: "index_game_metric_observations_on_game_metric_definition_id"
+    t.index ["game_source_profile_id", "game_metric_definition_id", "observed_at"], name: "idx_game_observations_profile_metric_time", unique: true
+  end
+
+  create_table "game_snapshots", force: :cascade do |t|
+    t.bigint "game_id", null: false
+    t.datetime "captured_at", null: false
+    t.jsonb "metrics", default: {}, null: false
+    t.jsonb "metadata", default: {}, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["game_id", "captured_at"], name: "index_game_snapshots_on_game_id_and_captured_at", unique: true
+    t.index ["game_id"], name: "index_game_snapshots_on_game_id"
+  end
+
+  create_table "game_source_profiles", force: :cascade do |t|
+    t.bigint "game_id", null: false
+    t.bigint "game_data_source_id", null: false
+    t.string "external_id", null: false
+    t.jsonb "metadata", default: {}, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["game_data_source_id", "external_id"], name: "idx_game_profiles_source_external", unique: true
+    t.index ["game_data_source_id"], name: "index_game_source_profiles_on_game_data_source_id"
+    t.index ["game_id", "game_data_source_id"], name: "idx_game_profiles_game_source", unique: true
+    t.index ["game_id"], name: "index_game_source_profiles_on_game_id"
+  end
+
+  create_table "game_steam_lookups", force: :cascade do |t|
+    t.bigint "game_id", null: false
+    t.string "status", null: false
+    t.jsonb "candidates", default: [], null: false
+    t.text "error"
+    t.datetime "searched_at", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["game_id"], name: "index_game_steam_lookups_on_game_id", unique: true
   end
 
   create_table "games", force: :cascade do |t|
@@ -159,6 +278,15 @@ ActiveRecord::Schema[8.0].define(version: 2026_09_22_000000) do
     t.index ["game_id"], name: "index_news_game_bookmarks_on_game_id"
     t.index ["user_id", "bookmarked_at"], name: "index_news_game_bookmarks_on_user_id_and_bookmarked_at"
     t.index ["visitor_uuid", "bookmarked_at"], name: "index_news_game_bookmarks_on_visitor_uuid_and_bookmarked_at"
+  end
+
+  create_table "news_game_snapshots", force: :cascade do |t|
+    t.bigint "news_article_id", null: false
+    t.bigint "game_snapshot_id", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["game_snapshot_id"], name: "index_news_game_snapshots_on_game_snapshot_id"
+    t.index ["news_article_id"], name: "index_news_game_snapshots_on_news_article_id", unique: true
   end
 
   create_table "news_sections", force: :cascade do |t|
@@ -339,6 +467,19 @@ ActiveRecord::Schema[8.0].define(version: 2026_09_22_000000) do
 
   add_foreign_key "balance_ledger_entries", "payment_transactions", on_delete: :cascade
   add_foreign_key "balance_ledger_entries", "users", on_delete: :cascade
+  add_foreign_key "game_aliases", "games", on_delete: :cascade
+  add_foreign_key "game_collection_runs", "game_source_profiles", on_delete: :cascade
+  add_foreign_key "game_collection_runs", "news_articles", on_delete: :cascade
+  add_foreign_key "game_events", "game_source_profiles"
+  add_foreign_key "game_events", "games"
+  add_foreign_key "game_match_reviews", "games", column: "resolved_game_id"
+  add_foreign_key "game_match_reviews", "news_articles", on_delete: :cascade
+  add_foreign_key "game_metric_observations", "game_metric_definitions"
+  add_foreign_key "game_metric_observations", "game_source_profiles"
+  add_foreign_key "game_snapshots", "games"
+  add_foreign_key "game_source_profiles", "game_data_sources"
+  add_foreign_key "game_source_profiles", "games"
+  add_foreign_key "game_steam_lookups", "games", on_delete: :cascade
   add_foreign_key "news_article_games", "games"
   add_foreign_key "news_article_games", "news_articles"
   add_foreign_key "news_article_reads", "news_articles"
@@ -352,6 +493,8 @@ ActiveRecord::Schema[8.0].define(version: 2026_09_22_000000) do
   add_foreign_key "news_crawl_runs", "news_sources"
   add_foreign_key "news_game_bookmarks", "games"
   add_foreign_key "news_game_bookmarks", "users", on_delete: :cascade
+  add_foreign_key "news_game_snapshots", "game_snapshots"
+  add_foreign_key "news_game_snapshots", "news_articles"
   add_foreign_key "news_sections", "news_sources"
   add_foreign_key "payment_transactions", "users", on_delete: :cascade
   add_foreign_key "shard_bot_chat_messages", "shards"

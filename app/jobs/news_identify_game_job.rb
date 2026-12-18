@@ -23,7 +23,7 @@ class NewsIdentifyGameJob
       end
 
       if should_advance && request_id.present? && article.news_article_game.blank?
-        News::ArticleGameIdentifier.new(article: article).call(request_id: request_id)
+        GameIntelligence::GameMatcher.new(article: article).call
         next_article_id = next_pending_article_id(crawl_run_id)
       end
       next_article_id ||= next_pending_article_id(crawl_run_id) if should_advance

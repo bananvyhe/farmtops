@@ -132,12 +132,12 @@ class NewsIdentifyGameJobTest < ActiveSupport::TestCase
     lock_manager = FakeLockManager.new
 
     with_stubbed_constant(News::GameIdentification::LockManager, :new, -> { lock_manager }) do
-      with_stubbed_constant(News::ArticleGameIdentifier, :new, ->(article:) do
+      with_stubbed_constant(GameIntelligence::GameMatcher, :new, ->(article:) do
         Object.new.tap do |service|
-          service.define_singleton_method(:call) do |request_id:|
+          service.define_singleton_method(:call) do
             NewsArticleGame.create!(
               news_article: article,
-              request_id: request_id,
+              request_id: "matcher:test",
               identified_game_name: "Example Game",
               slug: "example-game",
               confidence: 1.0,
@@ -160,8 +160,9 @@ class NewsIdentifyGameJobTest < ActiveSupport::TestCase
     lock_manager = FakeLockManager.new
     recovery = Object.new
     recovery_called = false
+    recovery_args = nil
     recovery.define_singleton_method(:call) do |*args|
-      assert_empty args
+      recovery_args = args
       recovery_called = true
       { cleared_lock: true, enqueued: true }
     end
@@ -173,6 +174,7 @@ class NewsIdentifyGameJobTest < ActiveSupport::TestCase
     end
 
     assert recovery_called
+    assert_empty recovery_args
     assert lock_manager.released
   end
 end

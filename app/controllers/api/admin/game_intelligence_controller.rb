@@ -1,0 +1,90 @@
+module Api
+  module Admin
+    class GameIntelligenceController < BaseController
+      before_action :ensure_authenticated!
+      before_action :ensure_admin!
+      rescue_from ActiveRecord::RecordInvalid do |error|
+        render json: { errors: error.record.errors.full_messages }, status: :unprocessable_entity
+      end
+      rescue_from ActiveRecord::DeleteRestrictionError, ActiveRecord::InvalidForeignKey do
+        render json: { error: "Запись используется" }, status: :unprocessable_entity
+      end
+
+      def index
+        render json: {
+          sources: GameDataSource.order(:key).map { |s| { id: s.id, key: s.key, name: s.name, enabled: s.config["enabled"] == true } },
+          profiles: GameSourceProfile.includes(:game, :game_data_source).order(:id).map { |p|
+            { id: p.id, game_id: p.game_id, game: p.game.name, source_id: p.game_data_source_id,
+              source: p.game_data_source.key, external_id: p.external_id, feed_url: p.metadata["feed_url"],
+              observations: p.game_metric_observations.count, events: p.game_events.count }
+          },
+          runs: GameCollectionRun.order(created_at: :desc).limit(100).map { |r|
+            { id: r.id, article_id: r.news_article_id, collector: r.collector, status: r.status,
+              error: r.error, finished_at: r.finished_at }
+          },
+          reviews: GameMatchReview.pending.includes(:news_article).order(:id).limit(100).map { |r|
+            { id: r.id, article_id: r.news_article_id, title: r.news_article.title, candidates: r.candidates }
+          },
+          aliases: GameAlias.includes(:game).order(:id).map { |a| { id: a.id, game: a.game.name, name: a.name } },
+          steam_lookups: GameSteamLookup.where(status: %w[ambiguous not_found failed]).includes(:game)
+            .order(searched_at: :desc).limit(100).map { |lookup|
+              { game: lookup.game.name, game_id: lookup.game_id, status: lookup.status,
+                candidates: lookup.candidates, error: lookup.error }
+            }
+        }
+      end
+
+      def save_source
+        source = params[:id].present? ? GameDataSource.find(params[:id]) : GameDataSource.new
+        key = params.require(:key)
+        unless GameIntelligence::Collectors::REGISTRY.key?(key)
+          return render json: { error: "Неизвестный сборщик" }, status: :unprocessable_entity
+        end
+        source.assign_attributes(key: key, name: params.require(:name),
+          config: source.config.to_h.merge("enabled" => ActiveModel::Type::Boolean.new.cast(params[:enabled]) == true))
+        source.save!
+        render json: { id: source.id }
+      end
+
+      def save_profile
+        profile = params[:id].present? ? GameSourceProfile.find(params[:id]) : GameSourceProfile.new
+        profile.assign_attributes(game_id: params.require(:game_id), game_data_source_id: params.require(:source_id),
+          external_id: params.require(:external_id))
+        profile.metadata = profile.metadata.to_h.merge("feed_url" => params[:feed_url]) if params.key?(:feed_url)
+        profile.save!
+        render json: { id: profile.id }
+      end
+
+      def delete_profile
+        GameSourceProfile.find(params[:id]).destroy!
+        head :no_content
+      end
+
+      def save_alias
+        record = GameAlias.create!(game_id: params.require(:game_id), name: params.require(:name))
+        render json: { id: record.id }
+      end
+
+      def delete_alias
+        GameAlias.find(params[:id]).destroy!
+        head :no_content
+      end
+
+      def resolve_review
+        GameMatchReview.find(params[:id]).resolve!(Game.find(params.require(:game_id)))
+        head :no_content
+      end
+
+      def dismiss_review
+        GameMatchReview.find(params[:id]).update!(status: :dismissed, reviewed_at: Time.current)
+        head :no_content
+      end
+
+      def retry_run
+        run = GameCollectionRun.find(params[:id])
+        GameIntelligence::CollectJob.perform_async(run.news_article_id, run.game_source_profile_id, run.collector)
+        render json: { queued: true }
+      end
+    end
+  end
+end

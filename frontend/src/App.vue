@@ -11,7 +11,7 @@ const router = useRouter()
 const newsUi = useNewsUiStore()
 const publicPaths = new Set(["/login", "/news", "/404"])
 const currentPath = computed(() => router.currentRoute.value.path)
-const isPublicNewsRoute = computed(() => currentPath.value === "/news" || currentPath.value.startsWith("/news/"))
+const isPublicNewsRoute = computed(() => currentPath.value === "/news" || currentPath.value.startsWith("/news/") || currentPath.value.startsWith("/games/"))
 
 async function handleUnauthorized() {
   clearSession()

@@ -2,6 +2,11 @@ class Game < ApplicationRecord
   has_many :news_article_games, dependent: :nullify
   has_many :news_game_bookmarks, dependent: :destroy
   has_many :shards, dependent: :destroy
+  has_many :game_source_profiles, dependent: :destroy
+  has_many :game_events, dependent: :destroy
+  has_many :game_snapshots, dependent: :destroy
+  has_many :game_aliases, dependent: :destroy
+  has_one :game_steam_lookup, dependent: :destroy
 
   validates :name, presence: true
   validates :slug, presence: true, uniqueness: true

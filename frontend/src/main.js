@@ -62,6 +62,11 @@ const routes = [
     }
   },
   {
+    path: "/games/:id",
+    component: () => import("./pages/GameIntelligencePage.vue"),
+    meta: { title: "Статистика игры" }
+  },
+  {
     path: "/profile",
     component: () => import("./pages/ProfilePage.vue"),
     meta: {

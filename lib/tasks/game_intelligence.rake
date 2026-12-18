@@ -1,0 +1,52 @@
+require "digest"
+
+namespace :game_intelligence do
+  desc "Create clearly labelled development-only articles and collect real Steam statistics"
+  task seed_development: :environment do
+    abort "This task runs only in development" unless Rails.env.development?
+
+    games = ["Dota 2", "Counter-Strike 2", "Terraria"]
+    records = games.index_with do |name|
+      Game.find_or_match_by_identified_name!(identified_game_name: name, slug: name.parameterize)
+    end
+
+    source = NewsSource.find_or_create_by!(name: "LOCAL Game Intelligence test") do |record|
+      record.base_url = "https://example.invalid/game-intelligence"
+      record.active = false
+    end
+    section = source.news_sections.find_or_create_by!(name: "Development fixtures") do |record|
+      record.url = "https://example.invalid/game-intelligence"
+      record.active = false
+    end
+
+    games.each do |name|
+      [1, 2].each do |edition|
+        next if edition == 2 && !GameMetricObservation.joins(:game_source_profile)
+          .where(game_source_profiles: { game_id: records.fetch(name).id }).exists?
+
+        key = "gi-dev-#{name.parameterize}#{edition == 2 ? '-history' : ''}"
+        article = section.news_articles.find_or_create_by!(source_article_id: key) do |record|
+          record.news_source = source
+          record.canonical_url = "https://example.invalid/game-intelligence/#{key}"
+          record.content_hash = Digest::SHA256.hexdigest(key)
+          label = edition == 2 ? "проверка исторического снимка" : "тестовая новость"
+          record.title = "[DEV TEST] #{name} — #{label}"
+          record.source_title = record.title
+          record.preview_text = "Синтетическая статья для проверки привязки Game Intelligence."
+          record.body_text = record.preview_text
+          record.fetched_at = Time.current
+          record.published_at = Time.current
+          record.translation_status = :translated
+        end
+        GameIntelligence::GameMatcher.new(article: article).call
+        game_id = article.reload.news_article_game&.game_id
+        if game_id
+          GameIntelligence::DispatchJob.perform_async(article.id, game_id)
+          puts "#{name}: article #{article.id}, game #{game_id}, collection queued"
+        else
+          puts "#{name}: article #{article.id}, matching requires review"
+        end
+      end
+    end
+  end
+end

@@ -43,6 +43,14 @@ const formatDate = (value) => {
   }).format(new Date(value))
 }
 
+const steamStats = computed(() => article.value?.steam_stats)
+const positivePercent = computed(() => {
+  const { positive, negative } = steamStats.value || {}
+  if (positive == null || negative == null || positive + negative === 0) return null
+  return Math.round(100 * positive / (positive + negative))
+})
+const formatNumber = (value) => new Intl.NumberFormat("ru-RU").format(value)
+
 const escapeHtml = (value) =>
   value
     .replaceAll("&", "&amp;")
@@ -250,6 +258,32 @@ onMounted(() => {
         >
 
         <div class="news-article-content" v-html="bodyHtml" />
+        <section v-if="steamStats" class="article-steam-stats">
+          <strong>Steam</strong>
+          <span v-if="steamStats.players != null">{{ formatNumber(steamStats.players) }} игроков</span>
+          <span v-if="steamStats.reviews != null">{{ formatNumber(steamStats.reviews) }} отзывов</span>
+          <span v-if="positivePercent != null">{{ positivePercent }}% положительных</span>
+          <small>Обновлено {{ formatDate(steamStats.observed_at) }}</small>
+        </section>
+        <section v-if="article.steam_reviews?.length" class="article-steam-reviews">
+          <strong>Свежие отзывы Steam</strong>
+          <div class="steam-review-columns">
+            <div v-for="group in [{ label: 'Положительные', positive: true }, { label: 'Отрицательные', positive: false }]"
+              :key="group.label">
+              <template v-if="article.steam_reviews.some(review => review.positive === group.positive)">
+                <h3>{{ group.label }}</h3>
+                <blockquote v-for="review in article.steam_reviews.filter(review => review.positive === group.positive)"
+                  :key="review.excerpt + review.reviewed_at">
+                  {{ review.excerpt }}
+                  <footer>
+                    {{ new Date(review.reviewed_at).toLocaleDateString("ru-RU") }}
+                    <a v-if="review.source_url" :href="review.source_url" target="_blank" rel="noopener noreferrer">Steam ↗</a>
+                  </footer>
+                </blockquote>
+              </template>
+            </div>
+          </div>
+        </section>
 
         <div class="news-article-links">
           <a :href="article.canonical_url" target="_blank" rel="noreferrer">Открыть оригинал</a>
@@ -283,6 +317,48 @@ onMounted(() => {
 </template>
 
 <style scoped>
+.article-steam-stats {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.35rem 1rem;
+  padding: 0.65rem 0;
+  border-block: 1px solid var(--farmspot-border, rgba(255, 255, 255, 0.16));
+  font-size: 0.9rem;
+}
+
+.article-steam-stats small {
+  opacity: 0.7;
+}
+
+.article-steam-reviews {
+  margin-block: 0.75rem;
+  font-size: 0.9rem;
+}
+
+.steam-review-columns {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+  gap: 0.75rem 1rem;
+}
+
+.article-steam-reviews h3 {
+  font-size: 0.9rem;
+  margin-block: 0.5rem;
+}
+
+.article-steam-reviews blockquote {
+  margin: 0.5rem 0;
+  padding-inline-start: 0.65rem;
+  border-inline-start: 2px solid var(--farmspot-border, rgba(255, 255, 255, 0.2));
+  overflow-wrap: anywhere;
+}
+
+.article-steam-reviews footer {
+  opacity: 0.7;
+  font-size: 0.8rem;
+}
+
 .news-article-page {
   min-height: calc(100vh - 7.5rem);
   margin-block-start: var(--space-xs);
