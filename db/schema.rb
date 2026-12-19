@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.0].define(version: 2026_12_18_003000) do
+ActiveRecord::Schema[8.0].define(version: 2026_12_18_005000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -85,6 +85,10 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_18_003000) do
     t.datetime "reviewed_at"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.datetime "recognition_requested_at"
+    t.datetime "recognition_started_at"
+    t.datetime "recognition_finished_at"
+    t.text "recognition_error"
     t.index ["news_article_id"], name: "index_game_match_reviews_on_news_article_id", unique: true
     t.index ["resolved_game_id"], name: "index_game_match_reviews_on_resolved_game_id"
   end
@@ -109,6 +113,21 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_18_003000) do
     t.datetime "updated_at", null: false
     t.index ["game_metric_definition_id"], name: "index_game_metric_observations_on_game_metric_definition_id"
     t.index ["game_source_profile_id", "game_metric_definition_id", "observed_at"], name: "idx_game_observations_profile_metric_time", unique: true
+  end
+
+  create_table "game_review_excerpts", force: :cascade do |t|
+    t.bigint "game_source_profile_id", null: false
+    t.string "external_id", null: false
+    t.text "excerpt", null: false
+    t.boolean "positive", null: false
+    t.string "language"
+    t.string "source_url"
+    t.datetime "reviewed_at", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["game_source_profile_id", "external_id"], name: "idx_game_review_excerpts_external", unique: true
+    t.index ["game_source_profile_id", "positive", "reviewed_at"], name: "idx_game_review_excerpts_recent"
+    t.index ["game_source_profile_id"], name: "index_game_review_excerpts_on_game_source_profile_id"
   end
 
   create_table "game_snapshots", force: :cascade do |t|
@@ -476,6 +495,7 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_18_003000) do
   add_foreign_key "game_match_reviews", "news_articles", on_delete: :cascade
   add_foreign_key "game_metric_observations", "game_metric_definitions"
   add_foreign_key "game_metric_observations", "game_source_profiles"
+  add_foreign_key "game_review_excerpts", "game_source_profiles", on_delete: :cascade
   add_foreign_key "game_snapshots", "games"
   add_foreign_key "game_source_profiles", "game_data_sources"
   add_foreign_key "game_source_profiles", "games"

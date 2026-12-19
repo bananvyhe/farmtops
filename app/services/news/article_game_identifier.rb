@@ -8,8 +8,8 @@ module News
       @logger = logger
     end
 
-    def call(request_id: SecureRandom.uuid)
-      return article if article.news_article_game.present?
+    def call(request_id: SecureRandom.uuid, raise_errors: false, retry_unknown: false)
+      return article if article.news_article_game.present? && (!retry_unknown || article.news_article_game.game_id.present?)
       return article if identification_text.blank?
 
       result = client.identify_game(
@@ -19,10 +19,18 @@ module News
         preview_text: source_preview_text,
         body_text: identification_body_text
       )
-      apply_result!(result)
+      article.with_lock do
+        article.reload
+        existing = article.news_article_game
+        review = article.game_match_review
+        allowed = existing.blank? || (retry_unknown && existing.game_id.blank?)
+        apply_result!(result) if allowed && (!review || review.pending?)
+      end
       article
     rescue News::GameIdentification::Error => e
       logger.warn("[News::ArticleGameIdentifier] game identification failed for #{article.canonical_url}: #{e.message}")
+      raise if raise_errors
+
       article
     end
 

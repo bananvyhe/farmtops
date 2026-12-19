@@ -96,6 +96,9 @@ onMounted(load)
     <p v-if="!data.reviews.length">Нет ожидающих проверок.</p>
     <div v-for="review in data.reviews" :key="review.id">
       <RouterLink :to="'/news/' + review.article_id">{{ review.title }}</RouterLink>
+      <span v-if="review.recognized_name"> · Распознано: {{ review.recognized_name }}</span>
+      <span v-if="review.recognition_error" class="error"> · {{ review.recognition_error }}</span>
+      <button v-if="!review.ambiguous" @click="save('recognize/' + review.id)">Отправить на распознавание</button>
       <button v-for="candidate in review.candidates" :key="candidate.game_id"
         @click="save('review/' + review.id, { game_id: candidate.game_id })">
         {{ candidate.name }} ({{ candidate.score }})

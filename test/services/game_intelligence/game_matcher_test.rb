@@ -33,9 +33,22 @@ class GameIntelligenceGameMatcherTest < ActiveSupport::TestCase
     GameIntelligence::GameMatcher.new(article: news).call
     review = news.reload.game_match_review
     assert_equal 2, review.candidates.size
+    assert_nil review.recognition_requested_at
     assert_nil news.news_article_game
     review.resolve!(second)
     assert_equal second, news.reload.news_article_game.game
     assert review.reload.resolved?
+  end
+
+  test "competing mentions in the body skip external recognition" do
+    game("First Adventure")
+    game("Second Adventure")
+    news = article("Weekly roundup")
+    news.update!(source_body_text: "First Adventure and Second Adventure appeared this week.")
+    GameIntelligence::GameMatcher.new(article: news).call
+    review = news.reload.game_match_review
+    assert review.ambiguous?
+    assert_nil review.recognition_requested_at
+    assert_not review.request_recognition!
   end
 end

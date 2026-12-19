@@ -3,6 +3,11 @@ module GameIntelligence
     AUTO_THRESHOLD = 0.9
     MINIMUM_GAP = 0.08
 
+    def self.ambiguous?(candidates)
+      first, second = candidates
+      first.present? && second.present? && first.fetch("score").to_f - second.fetch("score").to_f < MINIMUM_GAP
+    end
+
     def initialize(article:)
       @article = article
     end
@@ -20,7 +25,10 @@ module GameIntelligence
             identified_game_name: game.name, slug: game.slug, confidence: best.fetch("score"),
             model: "name_matcher", raw_response: { "candidates" => candidates })
         else
-          article.create_game_match_review!(candidates: candidates)
+          article.create_game_match_review!(
+            candidates: candidates,
+            recognition_requested_at: self.class.ambiguous?(candidates) ? nil : Time.current
+          )
         end
       end
     end

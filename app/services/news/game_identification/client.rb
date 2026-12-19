@@ -5,8 +5,6 @@ require "uri"
 
 module News
   module GameIdentification
-    Error = Class.new(StandardError)
-
     class Client
       DEFAULT_BASE_URL = "http://127.0.0.1:19192"
       DEFAULT_TASK = "Identify the game mentioned in the article body and return only the English title or unknown."

@@ -111,3 +111,22 @@
 
 Добавлен `lib/tasks/game_intelligence.rake`. Обновлена документация
 `docs/game_intelligence.md`.
+
+## Выдержки из отзывов Steam
+
+Созданы `db/migrate/20261218004000_create_game_review_excerpts.rb`,
+`app/models/game_review_excerpt.rb`, сборщик
+`app/services/game_intelligence/collectors/steam_review_excerpts.rb`,
+`app/services/game_intelligence/latest_steam_reviews.rb` и тест сборщика.
+
+Изменены модель профиля, реестр сборщиков, сохранение результатов, контроллер
+новостей, страница новости, тест фонового задания и `db/schema.rb`.
+
+## Резервное распознавание
+
+Созданы миграция `20261218005000_add_recognition_to_game_match_reviews.rb`,
+задание `app/jobs/game_intelligence/recognize_game_job.rb`,
+`app/services/news/game_identification/error.rb` и тест задания.
+
+Изменены сопоставление, модель проверки, прежний идентификатор и его клиент,
+административный API и интерфейс, маршруты, rake-задача и схема.

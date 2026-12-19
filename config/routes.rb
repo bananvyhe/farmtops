@@ -61,6 +61,7 @@ Rails.application.routes.draw do
       post "game_intelligence/alias", to: "game_intelligence#save_alias"
       delete "game_intelligence/alias/:id", to: "game_intelligence#delete_alias"
       post "game_intelligence/review/:id", to: "game_intelligence#resolve_review"
+      post "game_intelligence/recognize/:id", to: "game_intelligence#recognize"
       delete "game_intelligence/review/:id", to: "game_intelligence#dismiss_review"
       post "game_intelligence/run/:id", to: "game_intelligence#retry_run"
       post "news_queue/kick", to: "news_queue#kick"

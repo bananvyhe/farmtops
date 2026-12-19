@@ -1,6 +1,16 @@
 require "digest"
 
 namespace :game_intelligence do
+  desc "Queue legacy recognition for pending reviews without a confident local candidate"
+  task recognize_pending: :environment do
+    GameMatchReview.pending.where(recognition_requested_at: nil).find_each do |review|
+      next if review.ambiguous?
+      next if review.candidates.any? { |candidate| candidate["score"].to_f >= GameIntelligence::GameMatcher::AUTO_THRESHOLD }
+
+      puts "Queued review #{review.id}" if review.request_recognition!
+    end
+  end
+
   desc "Create clearly labelled development-only articles and collect real Steam statistics"
   task seed_development: :environment do
     abort "This task runs only in development" unless Rails.env.development?

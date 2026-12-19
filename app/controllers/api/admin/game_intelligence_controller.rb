@@ -23,7 +23,10 @@ module Api
               error: r.error, finished_at: r.finished_at }
           },
           reviews: GameMatchReview.pending.includes(:news_article).order(:id).limit(100).map { |r|
-            { id: r.id, article_id: r.news_article_id, title: r.news_article.title, candidates: r.candidates }
+            { id: r.id, article_id: r.news_article_id, title: r.news_article.title, candidates: r.candidates,
+              recognition_error: r.recognition_error, recognition_finished_at: r.recognition_finished_at,
+              ambiguous: r.ambiguous?,
+              recognized_name: r.news_article.news_article_game&.identified_game_name }
           },
           aliases: GameAlias.includes(:game).order(:id).map { |a| { id: a.id, game: a.game.name, name: a.name } },
           steam_lookups: GameSteamLookup.where(status: %w[ambiguous not_found failed]).includes(:game)
@@ -78,6 +81,11 @@ module Api
       def dismiss_review
         GameMatchReview.find(params[:id]).update!(status: :dismissed, reviewed_at: Time.current)
         head :no_content
+      end
+
+      def recognize
+        queued = GameMatchReview.find(params[:id]).request_recognition!
+        render json: { queued: queued }
       end
 
       def retry_run
