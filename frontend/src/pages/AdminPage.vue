@@ -3,6 +3,7 @@ import { onMounted, reactive, ref } from "vue"
 import { api } from "../api"
 import { sessionState } from "../useSession"
 import GameIntelligenceAdmin from "../components/GameIntelligenceAdmin.vue"
+import GameCatalogAdmin from "../components/GameCatalogAdmin.vue"
 
 const users = ref([])
 const tariffs = ref([])
@@ -100,7 +101,8 @@ onMounted(loadAdmin)
 </script>
 
 <template>
-  <main class="page-grid" v-if="sessionState.user?.role === 'admin'">
+  <main class="page-grid admin-page" v-if="sessionState.user?.role === 'admin'">
+    <GameCatalogAdmin />
     <GameIntelligenceAdmin />
     <section class="card card-wide">
       <h2>Новости</h2>

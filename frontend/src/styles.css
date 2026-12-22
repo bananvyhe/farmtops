@@ -308,6 +308,15 @@ h3 {
   padding-block: 0 var(--space-2xl);
 }
 
+.app-shell:has(.admin-page) {
+  width: calc(100% - 2rem);
+  max-width: 1800px;
+}
+
+.admin-page > * {
+  min-width: 0;
+}
+
 .app-hat {
   width: 100vw;
   margin-left: calc(50% - 50vw);

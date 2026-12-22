@@ -63,4 +63,16 @@ class ApiAdminGamesTest < ActionDispatch::IntegrationTest
     assert_response :forbidden
     assert Game.exists?(@game.id)
   end
+
+  test "catalog filters games without linked articles and includes counts" do
+    unlinked = Game.create!(name: "Unlinked", slug: "unlinked")
+    login_as(@admin)
+    get "/api/admin/games"
+    assert_response :success
+    assert_equal 2, json_response["total"]
+    assert_equal 1, json_response["games"].find { |game| game["id"] == @game.id }["articles"]
+    get "/api/admin/games", params: { without_articles: "true" }
+    assert_response :success
+    assert_equal [unlinked.id], json_response["games"].map { |game| game["id"] }
+  end
 end

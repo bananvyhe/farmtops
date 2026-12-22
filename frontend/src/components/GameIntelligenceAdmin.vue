@@ -10,50 +10,6 @@ const gameId = ref("")
 const source = reactive({ key: "steam", name: "", enabled: false })
 const profile = reactive({ source_id: "", external_id: "", feed_url: "" })
 const alias = ref("")
-const deleteQuery = ref("")
-const deleteGames = ref([])
-const deletePage = ref(1)
-const deleteHasMore = ref(false)
-const deletePreview = ref(null)
-const deleteConfirmation = ref("")
-const deleting = ref(false)
-const impactLabels = {
-  articles: "Привязки новостей", bookmarks: "Подписки", shards: "Шарды", layers: "Слои",
-  memberships: "Участники шардов", messages: "Сообщения шардов", profiles: "Профили источников",
-  collection_runs: "Запуски сбора", observations: "Измерения", excerpts: "Отзывы",
-  events: "События", snapshots: "Снимки", article_snapshots: "Снимки новостей",
-  aliases: "Алиасы", steam_lookups: "Результаты поиска Steam"
-}
-
-async function findDeleteGames(page = 1) {
-  error.value = ""
-  deletePreview.value = null
-  deleteConfirmation.value = ""
-  try {
-    const result = await api.adminGames({ q: deleteQuery.value, page })
-    deleteGames.value = result.games
-    deletePage.value = page
-    deleteHasMore.value = result.has_more
-  } catch (err) { error.value = err.message }
-}
-async function previewDelete(id) {
-  error.value = ""
-  deleteConfirmation.value = ""
-  deletePreview.value = null
-  try { deletePreview.value = await api.adminGame(id) }
-  catch (err) { error.value = err.message }
-}
-async function deleteGame() {
-  if (!deletePreview.value || deleteConfirmation.value !== deletePreview.value.game.name || deleting.value) return
-  deleting.value = true
-  error.value = ""
-  try {
-    await api.deleteAdminGame(deletePreview.value.game.id, deleteConfirmation.value)
-    await findDeleteGames(deletePage.value)
-    await load()
-  } catch (err) { error.value = err.message }
-  finally { deleting.value = false }
-}
 
 async function load() {
   try { data.value = await api.adminGameIntelligence() }
@@ -84,35 +40,9 @@ onMounted(load)
 </script>
 
 <template>
-  <section class="card card--dark">
+  <section class="card card--dark card-wide">
     <h2>Game Intelligence</h2>
     <p v-if="error" class="error">{{ error }}</p>
-    <h3>Удаление ошибочной игры</h3>
-    <form @submit.prevent="findDeleteGames()">
-      <input v-model="deleteQuery" placeholder="Название игры">
-      <button>Найти игры</button>
-    </form>
-    <ul><li v-for="game in deleteGames" :key="game.id">
-      {{ game.name }} (#{{ game.id }})
-      <button @click="previewDelete(game.id)">Проверить связи</button>
-    </li></ul>
-    <button v-if="deletePage > 1" @click="findDeleteGames(deletePage - 1)">Назад</button>
-    <button v-if="deleteHasMore" @click="findDeleteGames(deletePage + 1)">Далее</button>
-    <div v-if="deletePreview">
-      <h4>{{ deletePreview.game.name }} (#{{ deletePreview.game.id }})</h4>
-      <p>Новости сохранятся. Привязки будут удалены, автоматическое распознавание для этих новостей будет остановлено. Шарды, их участники и сообщения будут удалены безвозвратно.</p>
-      <ul><li v-for="(count, key) in deletePreview.impact" :key="key">{{ impactLabels[key] }} · {{ count }}</li></ul>
-      <ul v-if="deletePreview.articles.length">
-        <li v-for="article in deletePreview.articles" :key="article.id">
-          <RouterLink :to="'/news/' + article.id">{{ article.title || '#' + article.id }}</RouterLink>
-        </li>
-      </ul>
-      <form @submit.prevent="deleteGame">
-        <input v-model="deleteConfirmation" placeholder="Введите точное название игры" autocomplete="off">
-        <button :disabled="deleting || deleteConfirmation !== deletePreview.game.name">Удалить игру и связанные данные</button>
-        <button type="button" @click="deletePreview = null; deleteConfirmation = ''">Отмена</button>
-      </form>
-    </div>
     <h3>Источники</h3>
     <ul>
       <li v-for="item in data.sources" :key="item.id">
