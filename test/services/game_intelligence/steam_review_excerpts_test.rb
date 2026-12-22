@@ -20,6 +20,13 @@ class GameIntelligenceSteamReviewExcerptsTest < ActiveSupport::TestCase
     assert_equal "https://steamcommunity.com/profiles/123/recommended/570/", result.reviews.first[:source_url]
   end
 
+  test "empty review results are valid for unreleased games" do
+    http = Object.new
+    http.define_singleton_method(:fetch) { |_url| { response: { total_matching: 0 } }.to_json }
+    result = GameIntelligence::Collectors::SteamReviewExcerpts.new(http: http).call(Struct.new(:external_id).new("123"))
+    assert_empty result.reviews
+  end
+
   test "persists excerpts idempotently" do
     game = Game.create!(name: "Review test", slug: SecureRandom.hex(8))
     source = GameDataSource.find_or_create_by!(key: "steam") { |s| s.name = "Steam" }

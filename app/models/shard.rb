@@ -4,6 +4,7 @@ class Shard < ApplicationRecord
   has_many :layers, class_name: "ShardLayer", dependent: :destroy
   has_many :layer_memberships, class_name: "ShardLayerMembership", dependent: :destroy
   has_many :chat_messages, class_name: "ShardChatMessage", dependent: :destroy
+  has_many :bot_chat_messages, class_name: "ShardBotChatMessage", dependent: :delete_all
 
   enum :status, { draft: 0, active: 1, archived: 2 }, default: :draft
 

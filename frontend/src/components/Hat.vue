@@ -113,17 +113,16 @@ gsap.timeline({ repeat: -1, delay: 1.8, repeatDelay: 2.74 })
   .to(".hat__warrior", {
     y: 4,
     scaleY: 0.94,
-    duration: 0.4,
-    // stagger: { each: 0.025, from: "center" },
-        //  delay: 0.05,
+    duration: 0.32,
+    stagger: { each: 0.08, from: "center" },
     ease: "back.in"
   }, "firstStrike")
   .to(".hat__warrior", {
     y: 0,
     scaleY: 1,
     delay: 1.3,
-    duration: 2.15,
-    stagger: { each: 0.045, from: "center" },
+    duration: 2.115,
+    stagger: { each: 0.08, from: "center" },
     ease: "none"
   }, "firstStrike+=0.2")
   .to(".hat__flash", {
@@ -149,17 +148,17 @@ gsap.timeline({ repeat: -1, delay: 1.8, repeatDelay: 2.74 })
   .to(".hat__warrior", {
     y: 2,
     scaleY: 0.94,
-    duration: 0.4,
-    // stagger: { each: 0.025, from: "center" },
-     delay: 0.2,
+    duration: 0.32,
+    stagger: { each: 0.08, from: "center" },
+    delay: 0.2,
     ease: "back.in"
   }, "secondStrike")
   .to(".hat__warrior", {
     y: 0,
     delay: 1.3,
     scaleY: 1,
-    duration: 2,
-    // stagger: { each: 0.045, from: "center" },
+    duration: 1.92,
+    stagger: { each: 0.08, from: "center" },
     ease: "none"
   }, "secondStrike+=0.22")
   .to(".hat__flash", {

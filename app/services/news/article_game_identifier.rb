@@ -61,18 +61,26 @@ module News
     def apply_result!(result)
       identified_game_name = result.identified_game_name.to_s.strip.presence || "unknown"
       slug = result.slug.to_s.strip.presence || normalized_slug(identified_game_name)
-      game = game_for_result(identified_game_name, slug, result.external_game_id) if confident_result?(result, identified_game_name)
+      title_name = GameIntelligence::TitleGameName.call(source_title) if result.status.to_s == "ok"
+      use_title = title_name && GameAlias.normalize(title_name) != GameAlias.normalize(identified_game_name)
+      if use_title
+        identified_game_name = title_name
+        slug = normalized_slug(title_name)
+        game = game_for_result(title_name, slug, nil)
+      elsif confident_result?(result, identified_game_name)
+        game = game_for_result(identified_game_name, slug, result.external_game_id)
+      end
 
       article_game = article.news_article_game || article.build_news_article_game
       article_game.update!(
         game: game,
         request_id: result.request_id.presence || article_game.request_id.presence || SecureRandom.uuid,
         identified_game_name: identified_game_name,
-        confidence: result.confidence,
-        model: result.model.presence,
-        external_game_id: result.external_game_id.presence,
+        confidence: use_title ? 0.95 : result.confidence,
+        model: use_title ? "title_pattern" : result.model.presence,
+        external_game_id: use_title ? nil : result.external_game_id.presence,
         slug: slug,
-        raw_response: result_to_raw_response(result)
+        raw_response: result_to_raw_response(result).merge("title_match" => (title_name if use_title)).compact
       )
     end
 

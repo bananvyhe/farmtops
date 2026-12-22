@@ -16,6 +16,7 @@ const error = ref("")
 const newsUi = useNewsUiStore()
 const showGamePrimeOverlaps = ref(false)
 const gamePrimeOverlaps = ref([])
+const primeStartsAt = ref("")
 const loadingGamePrimeOverlaps = ref(false)
 const gamePrimeError = ref("")
 const failedArticleImage = ref(false)
@@ -25,8 +26,9 @@ async function toggleGamePrimeOverlaps() {
   loadingGamePrimeOverlaps.value = true
   gamePrimeError.value = ""
   try {
-    const data = await api.gamePrimeOverlaps(article.value.game.id)
+    const data = await api.publicGamePrimeOverlaps(article.value.game.id)
     gamePrimeOverlaps.value = data.overlaps || []
+    primeStartsAt.value = data.starts_at || ""
   } catch (err) {
     gamePrimeError.value = err.message
     gamePrimeOverlaps.value = []
@@ -165,18 +167,19 @@ async function loadArticle() {
   error.value = ""
   showGamePrimeOverlaps.value = false
   gamePrimeOverlaps.value = []
+  primeStartsAt.value = ""
   gamePrimeError.value = ""
 
   try {
     const data = await api.newsArticle(route.params.id)
     article.value = data.article
 
-    if (sessionState.authenticated && data.article?.game?.id) {
+    if (data.article?.game?.id) {
       showGamePrimeOverlaps.value = true
       toggleGamePrimeOverlaps()
     }
 
-    if (data.article?.id) {
+    if (sessionState.authenticated && data.article?.id) {
       api.markNewsReads({ article_ids: [data.article.id] }).catch(() => {})
     }
   } catch (err) {
@@ -292,7 +295,7 @@ onMounted(() => {
             :article="article"
             @update-bookmark="({ bookmarked, bookmarks_count, game }) => syncGameBookmarkInArticle(bookmarked, bookmarks_count, game)"
           />
-          <label v-if="article.game && sessionState.authenticated" class="checkbox game-prime-toggle">
+          <label v-if="article.game" class="checkbox game-prime-toggle">
             <input v-model="showGamePrimeOverlaps" type="checkbox" @change="toggleGamePrimeOverlaps">
             <span>Показать пересечения праймов для этой игры</span>
           </label>
@@ -303,8 +306,8 @@ onMounted(() => {
           <p class="muted">Здесь показаны только пользователи, которые следят за этой игрой и разрешили показывать себя.</p>
           <p v-if="loadingGamePrimeOverlaps" class="muted">Загружаем пересечения...</p>
           <p v-else-if="gamePrimeError" class="error">{{ gamePrimeError }}</p>
-          <p v-else-if="!gamePrimeOverlaps.length" class="muted">Совпадений пока нет — сетка ниже показывает ваш текущий цикл.</p>
-          <PrimeOverlapGrid v-if="!loadingGamePrimeOverlaps && !gamePrimeError" :overlaps="gamePrimeOverlaps" :cycle-days="sessionState.user?.prime_cycle_days || 7" :slots="sessionState.user?.prime_cycle_slots_local || []" />
+          <p v-else-if="!gamePrimeOverlaps.length" class="muted">Пока нет занятых слотов. Здесь появятся часы игроков, которые отметили эту игру и сохранили прайм-расписание в профиле.</p>
+          <PrimeOverlapGrid v-if="!loadingGamePrimeOverlaps && !gamePrimeError" :overlaps="gamePrimeOverlaps" :starts-at="primeStartsAt" :cycle-days="14" />
         </section>
       </div>
 

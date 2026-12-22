@@ -124,9 +124,17 @@ class ApiAdminNewsSourcesTest < ActionDispatch::IntegrationTest
     translation_result = { cleared_lock: true, enqueued: true }
     game_result = { cleared_lock: true, ready: true, enqueued: true }
 
-    News::Translation::Recovery.any_instance.stub(:call, translation_result) do
-      News::GameIdentification::Recovery.any_instance.stub(:call, game_result) do
-        post "/api/admin/news_queue/kick", headers: { "CONTENT_TYPE" => "application/json", "X-CSRF-Token" => csrf }
+    translation = Object.new
+    translation.define_singleton_method(:call) { translation_result }
+    games = Object.new
+    games.define_singleton_method(:call) { game_result }
+    recognition = Object.new
+    recognition.define_singleton_method(:call) { { enqueued: 2 } }
+    News::Translation::Recovery.stub(:new, -> { translation }) do
+      News::GameIdentification::Recovery.stub(:new, -> { games }) do
+        GameIntelligence::RecognitionRecovery.stub(:new, -> { recognition }) do
+          post "/api/admin/news_queue/kick", headers: { "CONTENT_TYPE" => "application/json", "X-CSRF-Token" => csrf }
+        end
       end
     end
 
@@ -134,5 +142,6 @@ class ApiAdminNewsSourcesTest < ActionDispatch::IntegrationTest
     assert_equal true, json_response["kicked"]
     assert_equal translation_result.stringify_keys, json_response["translation"]
     assert_equal game_result.stringify_keys, json_response["games"]
+    assert_equal({ "enqueued" => 2 }, json_response["recognition"])
   end
 end

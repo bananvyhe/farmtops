@@ -38,6 +38,7 @@ Rails.application.routes.draw do
       resources :chat_messages, only: %i[index create], controller: "shard_chat_messages"
     end
     get "games/:game_id/prime_overlaps", to: "games#prime_overlaps"
+    get "games/:game_id/public_prime_overlaps", to: "games#public_prime_overlaps"
     post "games/:game_id/shard", to: "shards#create"
     delete "games/:game_id/follow", to: "games#unfollow"
     get "games/search", to: "games#search"
@@ -54,6 +55,7 @@ Rails.application.routes.draw do
     end
 
     namespace :admin do
+      resources :games, only: %i[index show destroy]
       get "game_intelligence", to: "game_intelligence#index"
       post "game_intelligence/source", to: "game_intelligence#save_source"
       post "game_intelligence/profile", to: "game_intelligence#save_profile"

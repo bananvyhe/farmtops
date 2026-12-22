@@ -20,7 +20,9 @@ module GameIntelligence
 
         events = entries.filter_map { |entry| event_for(entry) }
         Result.new(events: events)
-      rescue URI::InvalidURIError, Nokogiri::XML::SyntaxError, News::HttpClient::Error => e
+      rescue News::HttpClient::Error => e
+        Collectors.raise_http_error(e)
+      rescue URI::InvalidURIError, Nokogiri::XML::SyntaxError => e
         raise Error, e.message
       end
 

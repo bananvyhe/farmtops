@@ -2,6 +2,7 @@ module GameIntelligence
   class GameMatcher
     AUTO_THRESHOLD = 0.9
     MINIMUM_GAP = 0.08
+    GENERIC_NAMES = %w[arena multiplayer game games alpha beta shooter brawler simulator survival].freeze
 
     def self.ambiguous?(candidates)
       first, second = candidates
@@ -33,6 +34,33 @@ module GameIntelligence
       end
     end
 
+    def refresh_review!(review)
+      candidates = candidates_for_article
+      review.with_lock do
+        return unless review.pending? && review.ambiguous?
+
+        article.with_lock do
+          article.reload
+          return if article.news_article_game&.game_id.present?
+
+          best, second = candidates
+          review.update!(candidates: candidates)
+          if best && best.fetch("score") >= AUTO_THRESHOLD &&
+              (!second || best.fetch("score") - second.fetch("score") >= MINIMUM_GAP)
+            game = Game.find(best.fetch("game_id"))
+            article_game = article.news_article_game || article.build_news_article_game
+            article_game.update!(game: game, request_id: "matcher:#{article.id}",
+              identified_game_name: game.name, slug: game.slug, confidence: best.fetch("score"),
+              model: "name_matcher", raw_response: { "candidates" => candidates })
+            review.update!(status: :resolved, resolved_game: game, reviewed_at: Time.current)
+            :resolved
+          elsif !self.class.ambiguous?(candidates) && !review.recognition_requested_at
+            :recognize
+          end
+        end
+      end
+    end
+
     def candidates_for_article
       title = normalize(article.source_title.presence || article.title)
       preview = normalize(article.source_preview_text.presence || article.preview_text)
@@ -43,6 +71,8 @@ module GameIntelligence
         score = names.map do |name|
           if title == name
             1.0
+          elsif GENERIC_NAMES.include?(name)
+            0
           elsif contains?(title, name)
             0.96
           elsif contains?(preview, name)
@@ -54,6 +84,14 @@ module GameIntelligence
           end
         end.max.to_f
         candidates << { "game_id" => game.id, "name" => game.name, "score" => score } if score.positive?
+      end
+      candidates = candidates.reject do |candidate|
+        short = normalize(candidate.fetch("name"))
+        candidates.any? do |other|
+          long = normalize(other.fetch("name"))
+          candidate != other && candidate.fetch("score") >= 0.96 && other.fetch("score") >= candidate.fetch("score") &&
+            long != short && contains?(title, long) && contains?(long, short)
+        end
       end
       candidates.sort_by { |candidate| [-candidate.fetch("score"), candidate.fetch("game_id")] }.first(10)
     end

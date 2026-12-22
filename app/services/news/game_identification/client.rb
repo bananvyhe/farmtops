@@ -7,7 +7,7 @@ module News
   module GameIdentification
     class Client
       DEFAULT_BASE_URL = "http://127.0.0.1:19192"
-      DEFAULT_TASK = "Identify the game mentioned in the article body and return only the English title or unknown."
+      DEFAULT_TASK = "Identify the main game title using the article title, preview and body. If the title explicitly names a game, use it. Return the English title or unknown."
 
       def initialize(base_url: game_identification_base_url,
         token: game_identification_token,

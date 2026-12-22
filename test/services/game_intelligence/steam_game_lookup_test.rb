@@ -53,4 +53,28 @@ class GameIntelligenceSteamGameLookupTest < ActiveSupport::TestCase
     assert_nil GameIntelligence::SteamGameLookup.new(game: @game, http: http).call
     assert_empty http.urls
   end
+
+  test "missing Steam apps are cached and do not trigger retries" do
+    http = Http.new([{ id: 123, name: @game.name }])
+    original_fetch = http.method(:fetch)
+    http.define_singleton_method(:fetch) do |url|
+      raise News::HttpClient::Error.new("HTTP 404", status: 404) if url.include?("/appdetails")
+
+      original_fetch.call(url)
+    end
+    lookup = GameIntelligence::SteamGameLookup.new(game: @game, http: http)
+    assert_nil lookup.call
+    assert @game.reload.game_steam_lookup.not_found?
+    requests = http.urls.size
+    assert_nil lookup.call
+    assert_equal requests, http.urls.size
+  end
+
+  test "temporary Steam errors remain retryable" do
+    http = Object.new
+    http.define_singleton_method(:fetch) { |_url| raise News::HttpClient::Error.new("HTTP 503", status: 503) }
+    lookup = GameIntelligence::SteamGameLookup.new(game: @game, http: http)
+    assert_raises(GameIntelligence::Collectors::Error) { lookup.call }
+    assert @game.reload.game_steam_lookup.failed?
+  end
 end

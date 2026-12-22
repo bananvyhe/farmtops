@@ -53,6 +53,22 @@ class GameIntelligenceCollectJobTest < ActiveSupport::TestCase
     assert_equal 1, @profile.game_metric_observations.count
   end
 
+  test "permanent errors are recorded and duplicate jobs do not collect again" do
+    calls = 0
+    collector = Object.new
+    collector.define_singleton_method(:call) do |_profile|
+      calls += 1
+      raise GameIntelligence::Collectors::PermanentError, "HTTP 404"
+    end
+    GameIntelligence::Collectors.stub(:build, ->(_key) { collector }) do
+      2.times { GameIntelligence::CollectJob.new.perform(@article.id, @profile.id, "steam_current_players") }
+    end
+    run = @article.game_collection_runs.first
+    assert run.failed?
+    assert_match "HTTP 404", run.error
+    assert_equal 1, calls
+  end
+
   test "dispatch captures a snapshot before scheduling collectors" do
     GameIntelligence::SteamGameLookup.stub(:new, ->(**_) { Object.new.tap { |lookup| lookup.define_singleton_method(:call) { nil } } }) do
       GameIntelligence::DispatchJob.new.perform(@article.id, @game.id)

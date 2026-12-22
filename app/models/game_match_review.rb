@@ -21,10 +21,16 @@ class GameMatchReview < ApplicationRecord
     end
   end
 
-  def request_recognition!
+  def request_recognition!(recovery: false)
     queued = with_lock do
       next false unless pending? && !ambiguous? && news_article.news_article_game&.game_id.blank?
       next false if !recognition_finished_at && recognition_started_at && recognition_started_at > 1.hour.ago
+      if recovery
+        failed_service = recognition_error.to_s.start_with?("News::GameIdentification::Error:")
+        stale_request = recognition_requested_at && !recognition_finished_at && recognition_requested_at < 1.hour.ago
+        unknown_result = recognition_finished_at && news_article.news_article_game&.game_id.blank?
+        next false unless recognition_requested_at && (unknown_result || (!recognition_finished_at && (failed_service || stale_request)))
+      end
 
       update!(recognition_requested_at: Time.current, recognition_started_at: nil,
         recognition_finished_at: nil, recognition_error: nil)

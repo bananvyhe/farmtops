@@ -1,5 +1,22 @@
 module Api
   class GamesController < BaseController
+    def public_prime_overlaps
+      game = Game.find(params[:game_id])
+      start = Time.current.utc.beginning_of_day
+      counts = Array.new(14 * 24, 0)
+      User.visible_in_prime_search.joins(:news_game_bookmarks)
+        .where(news_game_bookmarks: { game_id: game.id }).distinct.find_each do |user|
+        next if user.prime_cycle_slots_local.empty?
+
+        counts.each_index do |index|
+          counts[index] += 1 if user.prime_schedule_active?(start + index.hours)
+        end
+      end
+      overlaps = counts.each_with_index.filter_map do |count, index|
+        { slot_index: index, users_count: count } if count.positive?
+      end
+      render json: { starts_at: start.iso8601, overlaps: }
+    end
     before_action :ensure_authenticated!, only: %i[prime_overlaps unfollow]
 
     def search

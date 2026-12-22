@@ -5,6 +5,7 @@ module GameIntelligence
         id = app_id(profile)
         response = json("https://store.steampowered.com/api/appdetails", appids: id, l: "english")
         entry = response[id]
+        raise PermanentError, "Steam app #{id} unavailable" if entry.is_a?(Hash) && entry["success"] == false
         raise Error, "Steam store details unavailable" unless entry.is_a?(Hash) && entry["success"] == true && entry["data"].is_a?(Hash)
 
         data = entry.fetch("data")

@@ -3,6 +3,7 @@ import { computed } from "vue"
 
 const props = defineProps({
   overlaps: { type: Array, default: () => [] },
+  startsAt: { type: String, default: "" },
   cycleDays: { type: Number, default: 7 },
   slots: { type: Array, default: () => [] }
 })
@@ -16,10 +17,10 @@ const gridStyle = computed(() => ({ gridTemplateColumns: `84px repeat(${DAYS}, m
 const days = computed(() => Array.from({ length: DAYS }, (_, index) => ({
   index,
   repeated: index >= props.cycleDays,
-  label: new Intl.DateTimeFormat("ru-RU", { weekday: "short", day: "2-digit", month: "2-digit" }).format(new Date(Date.now() + index * 86400000))
+  label: new Intl.DateTimeFormat("ru-RU", { weekday: "short", day: "2-digit", month: "2-digit", ...(props.startsAt ? { timeZone: "UTC" } : {}) }).format(new Date((props.startsAt ? Date.parse(props.startsAt) : Date.now()) + index * 86400000))
 })))
 
-function slot(day, hour) { return ((day % props.cycleDays) * 24) + hour }
+function slot(day, hour) { return ((props.startsAt ? day : day % props.cycleDays) * 24) + hour }
 function overlapFor(day, hour) { return overlapMap.value.get(slot(day, hour)) || null }
 function styleFor(overlap) {
   if (!overlap) return null
@@ -27,7 +28,7 @@ function styleFor(overlap) {
 }
 function titleFor(overlap, day, hour) {
   if (!overlap) return `${days.value[day].label} ${String(hour).padStart(2, "0")}:00`
-  return `Совпадает ${overlap.users_count}: ${(overlap.users || []).map((user) => user.nickname).join(", ")}`
+  return `${days.value[day].label} ${String(hour).padStart(2, "0")}:00 · Игроков: ${overlap.users_count}`
 }
 </script>
 
@@ -35,7 +36,8 @@ function titleFor(overlap, day, hour) {
   <div class="profile-preview-card game-prime-preview">
     <div>
       <h3>Фантомный прогноз на 14 дней</h3>
-      <p class="muted">Плотная подсветка — текущий цикл. Легкая подсветка — повтор. Зеленые ячейки — пересечения праймов этой игры.</p>
+      <p v-if="startsAt" class="muted">Время UTC. Зелёные ячейки показывают число игроков с праймом в этот час.</p>
+      <p v-else class="muted">Плотная подсветка — текущий цикл. Легкая подсветка — повтор. Зеленые ячейки — пересечения праймов этой игры.</p>
     </div>
     <div class="prime-grid-wrapper prime-grid-wrapper--preview">
       <div class="prime-grid prime-grid--preview" :style="gridStyle">
@@ -54,8 +56,6 @@ function titleFor(overlap, day, hour) {
               <span class="prime-grid__overlap-count">+{{ overlapFor(day.index, hour).users_count }}</span>
               <span class="prime-grid__overlap-popover prime-grid__overlap-popover--static">
                 <strong>{{ overlapFor(day.index, hour).users_count }} совпадений</strong>
-                <span v-for="user in (overlapFor(day.index, hour).users || []).slice(0, 3)" :key="user.id">{{ user.nickname }}</span>
-                <span v-if="(overlapFor(day.index, hour).users || []).length > 3">+ещё {{ (overlapFor(day.index, hour).users || []).length - 3 }}</span>
               </span>
             </template>
           </div>

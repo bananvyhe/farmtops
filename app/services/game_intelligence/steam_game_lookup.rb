@@ -16,6 +16,7 @@ module GameIntelligence
 
       existing = GameSourceProfile.find_by(game: game, game_data_source: source)
       return existing if existing
+      return if cached_result?
 
       names = [game.name, *game.game_aliases.pluck(:name)].uniq
       normalized = names.map { |name| GameAlias.normalize(name) }
@@ -36,6 +37,11 @@ module GameIntelligence
           candidates: results.first(20).map { |item| item.slice("id", "name") })
         profile
       end
+    rescue Collectors::PermanentError => e
+      GameSteamLookup.find_or_initialize_by(game: game).update!(
+        status: :failed, searched_at: Time.current, error: "#{e.class}: #{e.message}".truncate(2000)
+      )
+      nil
     rescue StandardError => e
       GameSteamLookup.find_or_initialize_by(game: game).update!(
         status: :failed, searched_at: Time.current, error: "#{e.class}: #{e.message}".truncate(2000)
@@ -47,20 +53,37 @@ module GameIntelligence
 
     attr_reader :game, :http
 
+    def cached_result?
+      lookup = GameSteamLookup.find_by(game: game)
+      return false unless lookup && lookup.searched_at > 24.hours.ago
+      return false unless lookup.not_found? || lookup.ambiguous? ||
+        (lookup.failed? && lookup.error.to_s.start_with?("GameIntelligence::Collectors::PermanentError:"))
+      return false if game.updated_at > lookup.searched_at || game.game_aliases.where("updated_at > ?", lookup.searched_at).exists?
+
+      true
+    end
+
     def search(name)
       query = URI.encode_www_form(term: name, l: "english", cc: "US")
       data = JSON.parse(http.fetch("https://store.steampowered.com/api/storesearch/?#{query}"))
       raise Collectors::Error, "Invalid Steam search response" unless data["items"].is_a?(Array)
 
       data["items"].first(20).select { |item| item["id"].is_a?(Integer) && item["id"].positive? && item["name"].present? }
+    rescue News::HttpClient::Error => e
+      Collectors.raise_http_error(e)
     end
 
     def game_app?(id)
       data = JSON.parse(http.fetch("https://store.steampowered.com/api/appdetails?appids=#{id}&l=english"))
       entry = data[id.to_s]
+      return false if entry.is_a?(Hash) && entry["success"] == false
       raise Collectors::Error, "Steam app details unavailable for #{id}" unless entry.is_a?(Hash) && entry["success"] == true
 
       entry.dig("data", "type") == "game"
+    rescue News::HttpClient::Error => e
+      return false if [404, 410].include?(e.status)
+
+      Collectors.raise_http_error(e)
     end
   end
 end

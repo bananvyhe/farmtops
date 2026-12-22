@@ -21,6 +21,17 @@ class GameIntelligenceCollectorsTest < ActiveSupport::TestCase
     assert_raises(GameIntelligence::Collectors::Error) { collector.call(profile) }
   end
 
+  test "HTTP errors distinguish permanent failures from temporary ones" do
+    profile = Struct.new(:external_id).new("123")
+    [404, 410, 403, 429, 503].each do |status|
+      http = Object.new
+      http.define_singleton_method(:fetch) { |_url| raise News::HttpClient::Error.new("HTTP #{status}", status: status) }
+      collector = GameIntelligence::Collectors::SteamCurrentPlayers.new(http: http)
+      error = assert_raises(GameIntelligence::Collectors::Error) { collector.call(profile) }
+      assert_equal [403, 404, 410].include?(status), error.is_a?(GameIntelligence::Collectors::PermanentError)
+    end
+  end
+
   test "steam news and store details are parsed" do
     profile = Struct.new(:external_id).new("123")
     news = GameIntelligence::Collectors::SteamNews.new(http: FakeHttp.new('{"appnews":{"newsitems":[{"gid":"42","date":1700000000,"title":"Update","url":"https://example.com"}]}}'))

@@ -90,6 +90,9 @@ module Api
 
       def retry_run
         run = GameCollectionRun.find(params[:id])
+        if run.failed? && run.error.to_s.start_with?("GameIntelligence::Collectors::PermanentError:")
+          run.update!(error: nil)
+        end
         GameIntelligence::CollectJob.perform_async(run.news_article_id, run.game_source_profile_id, run.collector)
         render json: { queued: true }
       end

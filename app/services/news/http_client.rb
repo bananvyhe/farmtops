@@ -41,7 +41,7 @@ module News
           uri = URI.parse(location)
           uri = URI.join(url, location) if uri.relative?
         else
-          raise Error, "HTTP #{response.code} for #{url}"
+          raise Error.new("HTTP #{response.code} for #{url}", status: response.code.to_i, url: url)
         end
       end
     rescue EOFError, IOError, SystemCallError, Timeout::Error => e

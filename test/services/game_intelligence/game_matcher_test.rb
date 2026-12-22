@@ -51,4 +51,14 @@ class GameIntelligenceGameMatcherTest < ActiveSupport::TestCase
     assert_nil review.recognition_requested_at
     assert_not review.request_recognition!
   end
+
+  test "generic words do not block recognition and longer titles win over prefixes" do
+    game("Arena")
+    game("Multiplayer")
+    target = game("Destiny Rising")
+    game("Destiny")
+    news = article("Destiny Rising is a multiplayer arena game")
+    GameIntelligence::GameMatcher.new(article: news).call
+    assert_equal target, news.reload.news_article_game.game
+  end
 end

@@ -21,6 +21,22 @@ class ApiGamesTest < ActionDispatch::IntegrationTest
     refute_includes names, "Another Game"
   end
 
+  test "public prime grid counts scheduled players for the game" do
+    travel_to Time.utc(2026, 1, 5, 12) do
+      game = Game.find_by!(slug: "elden-ring")
+      user = User.create!(email: "grid@example.com", password: "Password123!",
+        prime_time_zone: "UTC", prime_cycle_days: 7,
+        prime_cycle_anchor_on: Date.new(2026, 1, 5), prime_cycle_slots_local: [12, 13])
+      NewsGameBookmark.create!(game:, user:, bookmarked_at: Time.current)
+
+      get "/api/games/#{game.id}/public_prime_overlaps"
+
+      assert_response :success
+      assert_equal({ "slot_index" => 12, "users_count" => 1 }, json_response["overlaps"].first)
+      assert_equal [12, 13, 180, 181], json_response["overlaps"].map { |slot| slot["slot_index"] }
+    end
+  end
+
   test "authenticated user can unfollow a game and leave its shared shard" do
     game = Game.create!(name: "Unfollow Game", slug: "unfollow-game")
     user = User.create!(email: "unfollow-game@example.com", password: "Password123!", password_confirmation: "Password123!", role: :client, active: true)

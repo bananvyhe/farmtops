@@ -62,6 +62,7 @@ export const api = {
   checkProfileNickname: (nickname) => request(withQuery("/api/profile/nickname_check", { nickname })),
   primeOverlaps: (params = {}) => request(withQuery("/api/profile/prime_overlaps", params)),
   gamePrimeOverlaps: (gameId) => request(`/api/games/${gameId}/prime_overlaps`),
+  publicGamePrimeOverlaps: (gameId) => request(`/api/games/${gameId}/public_prime_overlaps`),
   shards: () => request("/api/shards"),
   shardWorld: (id) => request(`/api/shards/${id}/world`),
   enterShard: (id, layerId = null) =>
@@ -75,6 +76,11 @@ export const api = {
   searchGames: (params = {}) => request(withQuery("/api/games/search", params)),
   gameIntelligence: (id) => request(`/api/games/${id}/intelligence`),
   adminGameIntelligence: () => request("/api/admin/game_intelligence"),
+  adminGames: (params = {}) => request(withQuery("/api/admin/games", params)),
+  adminGame: (id) => request(`/api/admin/games/${id}`),
+  deleteAdminGame: (id, confirmation) => request(`/api/admin/games/${id}`, {
+    method: "DELETE", body: JSON.stringify({ confirmation })
+  }),
   saveGameIntelligence: (path, payload = {}, method = "POST") =>
     request(`/api/admin/game_intelligence/${path}`, { method, body: JSON.stringify(payload) }),
   dashboard: () => request("/api/dashboard"),

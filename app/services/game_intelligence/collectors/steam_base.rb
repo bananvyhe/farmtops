@@ -20,7 +20,9 @@ module GameIntelligence
       def json(url, params)
         body = @http.fetch("#{url}?#{URI.encode_www_form(params)}")
         JSON.parse(body)
-      rescue JSON::ParserError, News::HttpClient::Error => e
+      rescue News::HttpClient::Error => e
+        Collectors.raise_http_error(e)
+      rescue JSON::ParserError => e
         raise Error, e.message
       end
 

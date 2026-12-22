@@ -30,15 +30,38 @@ class GameIntelligenceRecognizeGameJobTest < ActiveSupport::TestCase
     assert_equal game_name, @article.reload.news_article_game.game.name
   end
 
-  test "recognition failures remain retryable" do
+  test "service failures wait for a queue kick" do
     client = Object.new
-    client.define_singleton_method(:identify_game) { |**_| raise News::GameIdentification::Error, "unavailable" }
+    calls = 0
+    client.define_singleton_method(:identify_game) { |**_| calls += 1; raise News::GameIdentification::Error, "unavailable" }
     constructor = News::ArticleGameIdentifier.method(:new)
     News::ArticleGameIdentifier.stub(:new, ->(article:) { constructor.call(article: article, client: client) }) do
-      assert_raises(News::GameIdentification::Error) { GameIntelligence::RecognizeGameJob.new.perform(@review.id) }
+      2.times { GameIntelligence::RecognizeGameJob.new.perform(@review.id) }
     end
+    assert_equal 1, calls
     assert_nil @review.reload.recognition_started_at
     assert_match "unavailable", @review.recognition_error
     assert @review.pending?
+  end
+
+  test "recovery queues failed recognition once and clears the error" do
+    @review.update!(recognition_error: "News::GameIdentification::Error: unavailable")
+    queued = []
+    GameIntelligence::RecognizeGameJob.stub(:perform_async, ->(id) { queued << id }) do
+      assert_equal({ enqueued: 1 }, GameIntelligence::RecognitionRecovery.new.call)
+      assert_equal({ enqueued: 0 }, GameIntelligence::RecognitionRecovery.new.call)
+    end
+    assert_equal [@review.id], queued
+    assert_nil @review.reload.recognition_error
+  end
+
+  test "queue kick retries a completed unknown result" do
+    @review.update!(recognition_finished_at: Time.current)
+    queued = []
+    GameIntelligence::RecognizeGameJob.stub(:perform_async, ->(id) { queued << id }) do
+      assert_equal({ enqueued: 1 }, GameIntelligence::RecognitionRecovery.new.call)
+    end
+    assert_equal [@review.id], queued
+    assert_nil @review.reload.recognition_finished_at
   end
 end

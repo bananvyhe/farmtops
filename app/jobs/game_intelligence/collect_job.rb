@@ -10,7 +10,8 @@ module GameIntelligence
 
       run = GameCollectionRun.find_or_create_by!(news_article_id: article_id, game_source_profile: profile, collector: collector)
       claimed = run.with_lock do
-        next false if run.succeeded? || (run.running? && run.started_at && run.started_at > 15.minutes.ago)
+        next false if run.succeeded? || (run.running? && run.started_at && run.started_at > 15.minutes.ago) ||
+          (run.failed? && run.error.to_s.start_with?("GameIntelligence::Collectors::PermanentError:"))
 
         run.update!(status: :running, started_at: Time.current, finished_at: nil, error: nil)
         true
@@ -22,6 +23,8 @@ module GameIntelligence
         PersistResult.new(profile: profile, result: result, observed_at: Time.current).call
         run.update!(status: :succeeded, finished_at: Time.current)
       end
+    rescue Collectors::PermanentError => e
+      run&.update!(status: :failed, finished_at: Time.current, error: "#{e.class}: #{e.message}".truncate(2000)) if claimed
     rescue StandardError => e
       run&.update!(status: :failed, finished_at: Time.current, error: "#{e.class}: #{e.message}".truncate(2000)) if claimed
       raise

@@ -39,7 +39,7 @@ async function handleToggle() {
     </v-chip>
 
     <v-chip
-      v-if="article.game"
+      v-if="article.game?.bookmarks_count > 0"
       size="small"
       variant="tonal"
       color="secondary"

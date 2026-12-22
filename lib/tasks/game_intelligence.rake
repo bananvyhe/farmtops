@@ -1,6 +1,26 @@
 require "digest"
 
 namespace :game_intelligence do
+  desc "Inspect or cancel 404/410 retries for Game Intelligence (APPLY=1 cancels)"
+  task inspect_retries: :environment do
+    require "sidekiq/api"
+
+    classes = %w[GameIntelligence::CollectJob GameIntelligence::DispatchJob]
+    apply = ENV["APPLY"] == "1"
+    counts = Hash.new(0)
+    cancellations = []
+    Sidekiq::RetrySet.new.each do |entry|
+      next unless classes.include?(entry.klass)
+
+      status = entry.item["error_message"].to_s[/\bHTTP (\d{3})\b/, 1]
+      counts[[entry.klass, status || "other"]] += 1
+      cancellations << entry if apply && %w[404 410].include?(status)
+    end
+    removed = cancellations.count { |entry| entry.delete }
+    counts.sort.each { |(job, status), count| puts "#{job} HTTP #{status}: #{count}" }
+    puts "#{apply ? 'Cancelled' : 'Dry run, cancelled'}: #{removed}"
+  end
+
   desc "Queue legacy recognition for pending reviews without a confident local candidate"
   task recognize_pending: :environment do
     GameMatchReview.pending.where(recognition_requested_at: nil).find_each do |review|

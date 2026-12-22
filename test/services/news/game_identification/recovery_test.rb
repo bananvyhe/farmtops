@@ -102,7 +102,7 @@ class News::GameIdentification::RecoveryTest < ActiveSupport::TestCase
         captured = crawl_run_id
         "jid-1"
       }) do
-        result = described_class.new(lock_manager: lock_manager).call
+        result = News::GameIdentification::Recovery.new(lock_manager: lock_manager).call
 
         assert_equal @newer_run.id, captured
         assert_equal({ cleared_lock: true, ready: true, enqueued: true }, result)
@@ -138,7 +138,7 @@ class News::GameIdentification::RecoveryTest < ActiveSupport::TestCase
     lock_manager = FakeLockManager.new
 
     with_stubbed_constant(NewsIdentifyPendingGamesJob, :perform_async, ->(*_) { flunk("should not enqueue") }) do
-      result = described_class.new(lock_manager: lock_manager).call
+      result = News::GameIdentification::Recovery.new(lock_manager: lock_manager).call(@newer_run.id)
 
       assert_equal({ cleared_lock: true, ready: false, enqueued: nil }, result)
     end
@@ -174,7 +174,7 @@ class News::GameIdentification::RecoveryTest < ActiveSupport::TestCase
       captured = crawl_run_id
       "jid-1"
     }) do
-      result = described_class.new(lock_manager: lock_manager).call(@newer_run.id)
+      result = News::GameIdentification::Recovery.new(lock_manager: lock_manager).call(@newer_run.id)
 
       assert_nil captured
       assert_equal({ cleared_lock: true, ready: false, enqueued: nil }, result)
@@ -218,7 +218,7 @@ class News::GameIdentification::RecoveryTest < ActiveSupport::TestCase
       captured = crawl_run_id
       "jid-1"
     }) do
-      result = described_class.new(lock_manager: lock_manager).call(@newer_run.id)
+      result = News::GameIdentification::Recovery.new(lock_manager: lock_manager).call(@newer_run.id)
 
       assert_equal @newer_run.id, captured
       assert_equal({ cleared_lock: true, ready: true, enqueued: true }, result)

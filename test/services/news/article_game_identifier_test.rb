@@ -116,6 +116,28 @@ class News::ArticleGameIdentifierTest < ActiveSupport::TestCase
     assert_equal "Preview", client.captured.first[:preview_text]
   end
 
+  test "uses an explicit game title when the recognizer returns unknown" do
+    article = build_article
+    article.update!(source_title: "Crushed Nuts is a four-person ‘robot party brawler’ where players shove objects")
+    result = News::GameIdentification::Result.new(status: "ok", identified_game_name: "unknown", confidence: 0.0)
+    News::ArticleGameIdentifier.new(article: article, client: FakeClient.new(result)).call
+
+    relation = article.reload.news_article_game
+    assert_equal "Crushed Nuts", relation.game.name
+    assert_equal "title_pattern", relation.model
+    assert_equal "unknown", relation.raw_response["identified_game_name"]
+  end
+
+  test "explicit title prevents linking to a different game from the same studio" do
+    article = build_article
+    article.update!(source_title: "Vampire Party is a chaotic multiplayer arena brawler from Poncle")
+    result = News::GameIdentification::Result.new(status: "ok", identified_game_name: "Vampire Survivors", confidence: 1.0)
+    News::ArticleGameIdentifier.new(article: article, client: FakeClient.new(result)).call
+
+    assert_equal "Vampire Party", article.reload.news_article_game.game.name
+    assert_equal "title_pattern", article.news_article_game.model
+  end
+
   test "stores an uncertain result without linking the article to a game" do
     article = build_article
     result = News::GameIdentification::Result.new(

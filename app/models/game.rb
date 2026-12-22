@@ -7,6 +7,7 @@ class Game < ApplicationRecord
   has_many :game_snapshots, dependent: :destroy
   has_many :game_aliases, dependent: :destroy
   has_one :game_steam_lookup, dependent: :destroy
+  has_many :game_match_reviews, foreign_key: :resolved_game_id, dependent: :nullify
 
   validates :name, presence: true
   validates :slug, presence: true, uniqueness: true

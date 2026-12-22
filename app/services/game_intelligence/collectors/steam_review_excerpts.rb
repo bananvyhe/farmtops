@@ -8,7 +8,9 @@ module GameIntelligence
             purchase_type: 1, filter: 1, num_per_page: 5 }
           response = json("https://api.steampowered.com/IUserReviewsService/GetAppReviews/v1/",
             input_json: JSON.generate(input))
-          items = response.fetch("response", response)["reviews"]
+          data = response.fetch("response", response)
+          items = data["reviews"]
+          next [] if items.nil? && data["total_matching"] == 0
           raise Error, "Steam reviews unavailable" unless items.is_a?(Array)
 
           items.filter_map do |item|
