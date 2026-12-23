@@ -30,4 +30,16 @@ class GameIntelligenceCaptureNewsSnapshotTest < ActiveSupport::TestCase
     link = GameIntelligence::CaptureNewsSnapshot.new(article: @article, game: @game).call
     assert_empty link.game_snapshot.metrics
   end
+
+  test "explicit collection fills an empty snapshot with its actual collection time" do
+    capture = GameIntelligence::CaptureNewsSnapshot.new(article: @article, game: @game)
+    capture.call
+    GameMetricObservation.create!(game_source_profile: @profile, game_metric_definition: @metric,
+      value: 7, observed_at: Time.current)
+    2.times { capture.capture_collection! }
+    snapshot = @article.reload.news_game_snapshot.game_snapshot
+    assert_equal "collection_time", snapshot.metadata["basis"]
+    assert_operator snapshot.captured_at, :>, @article.published_at
+    assert_equal "7.0", snapshot.metrics.values.first["value"]
+  end
 end

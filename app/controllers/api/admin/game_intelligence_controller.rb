@@ -19,8 +19,9 @@ module Api
               observations: p.game_metric_observations.count, events: p.game_events.count }
           },
           runs: GameCollectionRun.order(created_at: :desc).limit(100).map { |r|
-            { id: r.id, article_id: r.news_article_id, collector: r.collector, status: r.status,
-              error: r.error, finished_at: r.finished_at }
+            { id: r.id, article_id: r.news_article_id, collector: r.collector,
+              status: r.legacy_unavailable_players? ? "skipped" : r.status,
+              error: r.legacy_unavailable_players? ? r.players_unavailable_message : r.error, finished_at: r.finished_at }
           },
           reviews: GameMatchReview.pending.includes(:news_article).order(:id).limit(100).map { |r|
             { id: r.id, article_id: r.news_article_id, title: r.news_article.title, candidates: r.candidates,
@@ -29,10 +30,12 @@ module Api
               recognized_name: r.news_article.news_article_game&.identified_game_name }
           },
           aliases: GameAlias.includes(:game).order(:id).map { |a| { id: a.id, game: a.game.name, name: a.name } },
-          steam_lookups: GameSteamLookup.where(status: %w[ambiguous not_found failed]).includes(:game)
+          steam_lookups: GameSteamLookup.includes(:game)
             .order(searched_at: :desc).limit(100).map { |lookup|
               { game: lookup.game.name, game_id: lookup.game_id, status: lookup.status,
-                candidates: lookup.candidates, error: lookup.error }
+              candidates: lookup.candidates, error: lookup.error,
+              articles: NewsArticle.joins(:news_article_game).where(news_article_games: { game_id: lookup.game_id })
+                .recent.limit(5).map { |article| { id: article.id, title: article.title } } }
             }
         }
       end
@@ -90,11 +93,27 @@ module Api
 
       def retry_run
         run = GameCollectionRun.find(params[:id])
+        if run.legacy_unavailable_players?
+          run.mark_players_unavailable!
+          return render json: { queued: false }
+        end
+        return render json: { queued: false } if run.skipped?
+
         if run.failed? && run.error.to_s.start_with?("GameIntelligence::Collectors::PermanentError:")
-          run.update!(error: nil)
+          run.update!(status: :pending, error: nil)
         end
         GameIntelligence::CollectJob.perform_async(run.news_article_id, run.game_source_profile_id, run.collector)
         render json: { queued: true }
+      end
+
+      def select_steam_candidate
+        result = GameIntelligence::SelectSteamCandidate.new(game: Game.find(params[:game_id]),
+          app_id: params.require(:app_id), article_id: params[:article_id]).call
+        render json: result
+      rescue GameIntelligence::SelectSteamCandidate::Unavailable => e
+        render json: { error: e.message }, status: :service_unavailable
+      rescue GameIntelligence::SelectSteamCandidate::Error => e
+        render json: { error: e.message }, status: :unprocessable_entity
       end
     end
   end

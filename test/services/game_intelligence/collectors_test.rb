@@ -29,6 +29,7 @@ class GameIntelligenceCollectorsTest < ActiveSupport::TestCase
       collector = GameIntelligence::Collectors::SteamCurrentPlayers.new(http: http)
       error = assert_raises(GameIntelligence::Collectors::Error) { collector.call(profile) }
       assert_equal [403, 404, 410].include?(status), error.is_a?(GameIntelligence::Collectors::PermanentError)
+      assert_equal [404, 410].include?(status), error.is_a?(GameIntelligence::Collectors::Unavailable)
     end
   end
 

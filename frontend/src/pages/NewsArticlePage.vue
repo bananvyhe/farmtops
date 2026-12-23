@@ -267,6 +267,7 @@ onMounted(() => {
           <span v-if="steamStats.reviews != null">{{ formatNumber(steamStats.reviews) }} отзывов</span>
           <span v-if="positivePercent != null">{{ positivePercent }}% положительных</span>
           <small>Обновлено {{ formatDate(steamStats.observed_at) }}</small>
+          <small v-if="article.intelligence_snapshot?.basis === 'collection_time'">Снимок сохранён при сборе {{ formatDate(article.intelligence_snapshot.captured_at) }}</small>
         </section>
         <section v-if="article.steam_reviews?.length" class="article-steam-reviews">
           <strong>Свежие отзывы Steam</strong>

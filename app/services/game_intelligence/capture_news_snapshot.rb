@@ -23,6 +23,22 @@ module GameIntelligence
       end
     end
 
+    def capture_collection!
+      NewsGameSnapshot.transaction do
+        article.lock!
+        existing = article.news_game_snapshot
+        return existing if existing && existing.game_snapshot.game_id == game.id && existing.game_snapshot.metrics.present?
+
+        captured_at = Time.current
+        metrics = metrics_as_of(captured_at)
+        return if metrics.empty?
+
+        snapshot = GameSnapshot.create!(game: game, captured_at: captured_at, metrics: metrics,
+          metadata: { "basis" => "collection_time" })
+        (existing || article.build_news_game_snapshot).update!(game_snapshot: snapshot)
+      end
+    end
+
     private
 
     attr_reader :article, :game

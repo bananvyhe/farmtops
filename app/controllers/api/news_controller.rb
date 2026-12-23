@@ -38,7 +38,7 @@ module Api
       steam_stats = GameIntelligence::LatestSteamStats.new(game: article.news_article_game&.game).call
       steam_reviews = GameIntelligence::LatestSteamReviews.new(game: article.news_article_game&.game).call
       render json: { article: payload.merge(
-        intelligence_snapshot: snapshot && { captured_at: snapshot.captured_at, metrics: snapshot.metrics },
+        intelligence_snapshot: snapshot && { captured_at: snapshot.captured_at, metrics: snapshot.metrics, basis: snapshot.metadata["basis"] },
         steam_stats: steam_stats,
         steam_reviews: steam_reviews
       ) }

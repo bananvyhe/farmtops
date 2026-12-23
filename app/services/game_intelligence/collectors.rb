@@ -3,6 +3,7 @@ module GameIntelligence
     Result = Struct.new(:metrics, :events, :profile_metadata, :reviews, keyword_init: true)
     class Error < StandardError; end
     class PermanentError < Error; end
+    class Unavailable < PermanentError; end
 
     def self.raise_http_error(error)
       raise PermanentError, error.message if [400, 401, 403, 404, 410, 422].include?(error.status)

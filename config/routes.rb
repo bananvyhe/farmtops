@@ -66,6 +66,7 @@ Rails.application.routes.draw do
       post "game_intelligence/recognize/:id", to: "game_intelligence#recognize"
       delete "game_intelligence/review/:id", to: "game_intelligence#dismiss_review"
       post "game_intelligence/run/:id", to: "game_intelligence#retry_run"
+      post "game_intelligence/steam_candidate/:game_id", to: "game_intelligence#select_steam_candidate"
       post "news_queue/kick", to: "news_queue#kick"
       resources :users, only: %i[index update destroy]
       resources :tariffs, only: %i[index create update destroy]

@@ -513,17 +513,8 @@ function primeOverlapStyle(overlap) {
 
 function primeOverlapTitle(overlap) {
   if (!overlap) return ""
-  const nicknames = (overlap.users || []).map((user) => user.nickname).join(", ")
   const count = Number(overlap.users_count) || 0
-  return count ? `Совпадает ${count}: ${nicknames}` : `Совпадает: ${nicknames}`
-}
-
-function primeOverlapVisibleUsers(overlap) {
-  return (overlap?.users || []).slice(0, 3)
-}
-
-function primeOverlapHiddenCount(overlap) {
-  return Math.max((overlap?.users || []).length - 3, 0)
+  return `Совпадений: ${count}`
 }
 
 function primeOverlapBadgeLabel(overlap) {
@@ -800,8 +791,6 @@ watch(nicknameDraft, (nextValue) => {
                   <span class="prime-grid__overlap-count">{{ primeOverlapBadgeLabel(primeOverlapFor(day.cycleIndex, hour)) }}</span>
                   <span class="prime-grid__overlap-popover prime-grid__overlap-popover--static">
                     <strong>{{ primeOverlapFor(day.cycleIndex, hour).users_count }} совпадений</strong>
-                    <span v-for="user in primeOverlapVisibleUsers(primeOverlapFor(day.cycleIndex, hour))" :key="user.id">{{ user.nickname }}</span>
-                    <span v-if="primeOverlapHiddenCount(primeOverlapFor(day.cycleIndex, hour))">+ещё {{ primeOverlapHiddenCount(primeOverlapFor(day.cycleIndex, hour)) }}</span>
                   </span>
                 </template>
               </div>

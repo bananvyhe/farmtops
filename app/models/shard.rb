@@ -4,7 +4,7 @@ class Shard < ApplicationRecord
   has_many :layers, class_name: "ShardLayer", dependent: :destroy
   has_many :layer_memberships, class_name: "ShardLayerMembership", dependent: :destroy
   has_many :chat_messages, class_name: "ShardChatMessage", dependent: :destroy
-  has_many :bot_chat_messages, class_name: "ShardBotChatMessage", dependent: :delete_all
+  before_destroy :delete_bot_chat_messages
 
   enum :status, { draft: 0, active: 1, archived: 2 }, default: :draft
 
@@ -30,5 +30,11 @@ class Shard < ApplicationRecord
 
   def default_layer
     layers.order(:layer_index).first_or_create!(layer_index: 1)
+  end
+
+  private
+
+  def delete_bot_chat_messages
+    ShardBotChatMessage.where(shard_id: id).delete_all if ShardBotChatMessage.table_exists?
   end
 end

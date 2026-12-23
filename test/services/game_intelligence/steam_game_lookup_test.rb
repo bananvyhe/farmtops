@@ -77,4 +77,13 @@ class GameIntelligenceSteamGameLookupTest < ActiveSupport::TestCase
     assert_raises(GameIntelligence::Collectors::Error) { lookup.call }
     assert @game.reload.game_steam_lookup.failed?
   end
+
+  test "duplicate game names do not receive an automatic Steam profile" do
+    other = Game.create!(name: @game.name, slug: SecureRandom.hex(8))
+    http = Http.new([{ id: 123, name: @game.name }])
+    assert_nil GameIntelligence::SteamGameLookup.new(game: @game, http: http).call
+    assert @game.reload.game_steam_lookup.ambiguous?
+    assert_empty @game.game_source_profiles
+    assert_empty other.game_source_profiles
+  end
 end

@@ -1,6 +1,18 @@
 require "digest"
 
 namespace :game_intelligence do
+  desc "Mark historical Steam player-count 404/410 runs as skipped"
+  task normalize_unavailable_player_runs: :environment do
+    count = 0
+    GameCollectionRun.where(collector: "steam_current_players", status: "failed").find_each do |run|
+      next unless run.legacy_unavailable_players?
+
+      run.mark_players_unavailable!
+      count += 1
+    end
+    puts "Marked skipped: #{count}"
+  end
+
   desc "Inspect or cancel 404/410 retries for Game Intelligence (APPLY=1 cancels)"
   task inspect_retries: :environment do
     require "sidekiq/api"

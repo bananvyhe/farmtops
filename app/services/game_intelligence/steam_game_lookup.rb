@@ -23,17 +23,23 @@ module GameIntelligence
       results = names.flat_map { |name| search(name) }.uniq { |item| item["id"] }
       exact = results.select { |item| normalized.include?(GameAlias.normalize(item["name"])) }
       matches = exact.select { |item| game_app?(item.fetch("id")) }
-      status = matches.one? ? :matched : (matches.empty? ? :not_found : :ambiguous)
+      duplicate_name = Game.where(normalized_name: game.normalized_name).where.not(id: game.id).exists?
+      assigned_elsewhere = matches.any? do |item|
+        GameSourceProfile.where(game_data_source: source, external_id: item.fetch("id").to_s).where.not(game_id: game.id).exists?
+      end
+      conflict = duplicate_name || assigned_elsewhere
+      status = conflict ? :ambiguous : (matches.one? ? :matched : (matches.empty? ? :not_found : :ambiguous))
 
       game.with_lock do
         profile = nil
-        if matches.one?
+        if status == :matched
           profile = GameSourceProfile.find_or_create_by!(game: game, game_data_source: source) do |record|
             record.external_id = matches.first.fetch("id").to_s
           end
         end
         lookup = GameSteamLookup.find_or_initialize_by(game: game)
-        lookup.update!(status: status, searched_at: Time.current, error: nil,
+        lookup.update!(status: status, searched_at: Time.current,
+          error: conflict ? "В каталоге есть одноимённая игра или AppID уже привязан к другой игре" : nil,
           candidates: results.first(20).map { |item| item.slice("id", "name") })
         profile
       end
@@ -74,7 +80,7 @@ module GameIntelligence
     end
 
     def game_app?(id)
-      data = JSON.parse(http.fetch("https://store.steampowered.com/api/appdetails?appids=#{id}&l=english"))
+      data = JSON.parse(http.fetch("https://store.steampowered.com/api/appdetails?appids=#{id}&l=english&cc=US"))
       entry = data[id.to_s]
       return false if entry.is_a?(Hash) && entry["success"] == false
       raise Collectors::Error, "Steam app details unavailable for #{id}" unless entry.is_a?(Hash) && entry["success"] == true

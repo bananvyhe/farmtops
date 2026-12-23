@@ -58,15 +58,35 @@ class GameIntelligenceCollectJobTest < ActiveSupport::TestCase
     collector = Object.new
     collector.define_singleton_method(:call) do |_profile|
       calls += 1
-      raise GameIntelligence::Collectors::PermanentError, "HTTP 404"
+      raise GameIntelligence::Collectors::PermanentError, "HTTP 403"
     end
     GameIntelligence::Collectors.stub(:build, ->(_key) { collector }) do
       2.times { GameIntelligence::CollectJob.new.perform(@article.id, @profile.id, "steam_current_players") }
     end
     run = @article.game_collection_runs.first
     assert run.failed?
-    assert_match "HTTP 404", run.error
+    assert_match "HTTP 403", run.error
     assert_equal 1, calls
+  end
+
+  test "unavailable player counts are skipped without recording zero" do
+    collector = Object.new
+    collector.define_singleton_method(:call) { |_profile| raise GameIntelligence::Collectors::Unavailable, "not available" }
+    GameIntelligence::Collectors.stub(:build, ->(_key) { collector }) do
+      2.times { GameIntelligence::CollectJob.new.perform(@article.id, @profile.id, "steam_current_players") }
+    end
+    assert @article.game_collection_runs.first.skipped?
+    assert_empty @profile.game_metric_observations
+  end
+
+  test "legacy player 404 is skipped without another request" do
+    run = GameCollectionRun.create!(news_article: @article, game_source_profile: @profile,
+      collector: "steam_current_players", status: :failed, error: "GameIntelligence::Collectors::PermanentError: HTTP 404 for Steam")
+    GameIntelligence::Collectors.stub(:build, ->(_) { flunk "must not request Steam again" }) do
+      GameIntelligence::CollectJob.new.perform(@article.id, @profile.id, "steam_current_players")
+    end
+    assert run.reload.skipped?
+    assert_match "404", run.error
   end
 
   test "dispatch captures a snapshot before scheduling collectors" do

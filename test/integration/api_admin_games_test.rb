@@ -75,4 +75,18 @@ class ApiAdminGamesTest < ActionDispatch::IntegrationTest
     assert_response :success
     assert_equal [unlinked.id], json_response["games"].map { |game| game["id"] }
   end
+
+  test "preview and deletion work without the optional bot messages table" do
+    Shard.create!(game: @game, user: @admin, name: "Test", world_seed: "seed")
+    csrf = login_as(@admin)
+    ShardBotChatMessage.stub(:table_exists?, false) do
+      get "/api/admin/games/#{@game.id}"
+      assert_response :success
+      assert_equal 0, json_response.dig("impact", "messages")
+      delete "/api/admin/games/#{@game.id}", params: { confirmation: @game.name },
+        headers: { "X-CSRF-Token" => csrf }, as: :json
+      assert_response :no_content
+    end
+    assert_not Game.exists?(@game.id)
+  end
 end

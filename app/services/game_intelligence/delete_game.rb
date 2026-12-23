@@ -8,13 +8,14 @@ module GameIntelligence
       shard_ids = Shard.where(game_id: game.id).select(:id)
       profile_ids = GameSourceProfile.where(game_id: game.id).select(:id)
       snapshot_ids = GameSnapshot.where(game_id: game.id).select(:id)
+      bot_messages = ShardBotChatMessage.table_exists? ? ShardBotChatMessage.where(shard_id: shard_ids).count : 0
       {
         articles: NewsArticleGame.where(game_id: game.id).count,
         bookmarks: NewsGameBookmark.where(game_id: game.id).count,
         shards: Shard.where(game_id: game.id).count,
         layers: ShardLayer.where(shard_id: shard_ids).count,
         memberships: ShardLayerMembership.where(shard_id: shard_ids).count,
-        messages: ShardChatMessage.where(shard_id: shard_ids).count + ShardBotChatMessage.where(shard_id: shard_ids).count,
+        messages: ShardChatMessage.where(shard_id: shard_ids).count + bot_messages,
         profiles: GameSourceProfile.where(game_id: game.id).count,
         collection_runs: GameCollectionRun.where(game_source_profile_id: profile_ids).count,
         observations: GameMetricObservation.where(game_source_profile_id: profile_ids).count,
