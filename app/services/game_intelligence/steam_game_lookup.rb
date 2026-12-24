@@ -3,8 +3,8 @@ require "uri"
 
 module GameIntelligence
   class SteamGameLookup
-    def initialize(game:, http: News::HttpClient.new)
-      @game, @http = game, http
+    def initialize(game:, http: News::HttpClient.new, refresh: false)
+      @game, @http, @refresh = game, http, refresh
     end
 
     def call
@@ -16,31 +16,35 @@ module GameIntelligence
 
       existing = GameSourceProfile.find_by(game: game, game_data_source: source)
       return existing if existing
-      return if cached_result?
+      return if skipped_result?
+      return if !@refresh && cached_result?
 
       names = [game.name, *game.game_aliases.pluck(:name)].uniq
       normalized = names.map { |name| GameAlias.normalize(name) }
       results = names.flat_map { |name| search(name) }.uniq { |item| item["id"] }
       exact = results.select { |item| normalized.include?(GameAlias.normalize(item["name"])) }
-      matches = exact.select { |item| game_app?(item.fetch("id")) }
-      duplicate_name = Game.where(normalized_name: game.normalized_name).where.not(id: game.id).exists?
-      assigned_elsewhere = matches.any? do |item|
-        GameSourceProfile.where(game_data_source: source, external_id: item.fetch("id").to_s).where.not(game_id: game.id).exists?
+      matches = exact.filter_map do |item|
+        details = game_details(item.fetch("id"))
+        item.merge("release_date" => release_date(details)) if details
       end
-      conflict = duplicate_name || assigned_elsewhere
-      status = conflict ? :ambiguous : (matches.one? ? :matched : (matches.empty? ? :not_found : :ambiguous))
+      duplicate_name = Game.where(normalized_name: game.normalized_name).where.not(id: game.id).exists?
+      selected = newest_match(matches)
+      assigned_elsewhere = selected && GameSourceProfile.where(game_data_source: source,
+        external_id: selected.fetch("id").to_s).where.not(game_id: game.id).exists?
+      conflict = matches.any? && (duplicate_name || assigned_elsewhere)
+      status = conflict ? :ambiguous : (selected ? :matched : (matches.empty? ? :not_found : :ambiguous))
 
       game.with_lock do
         profile = nil
         if status == :matched
           profile = GameSourceProfile.find_or_create_by!(game: game, game_data_source: source) do |record|
-            record.external_id = matches.first.fetch("id").to_s
+            record.external_id = selected.fetch("id").to_s
           end
         end
         lookup = GameSteamLookup.find_or_initialize_by(game: game)
         lookup.update!(status: status, searched_at: Time.current,
           error: conflict ? "В каталоге есть одноимённая игра или AppID уже привязан к другой игре" : nil,
-          candidates: results.first(20).map { |item| item.slice("id", "name") })
+          candidates: (matches.presence || results).first(20).map { |item| item.slice("id", "name", "release_date") })
         profile
       end
     rescue Collectors::PermanentError => e
@@ -58,6 +62,12 @@ module GameIntelligence
     private
 
     attr_reader :game, :http
+
+    def skipped_result?
+      lookup = GameSteamLookup.find_by(game: game)
+      lookup&.skipped? && game.updated_at <= lookup.searched_at &&
+        !game.game_aliases.where("updated_at > ?", lookup.searched_at).exists?
+    end
 
     def cached_result?
       lookup = GameSteamLookup.find_by(game: game)
@@ -79,15 +89,32 @@ module GameIntelligence
       Collectors.raise_http_error(e)
     end
 
-    def game_app?(id)
+    def newest_match(matches)
+      return matches.first if matches.one?
+      return if matches.empty? || matches.any? { |item| item["release_date"].nil? }
+
+      newest = matches.group_by { |item| item["release_date"] }.max_by(&:first).last
+      newest.first if newest.one?
+    end
+
+    def release_date(details)
+      info = details["release_date"]
+      return if !info.is_a?(Hash) || info["coming_soon"] || info["date"].blank?
+
+      Date.parse(info["date"]).iso8601
+    rescue Date::Error
+      nil
+    end
+
+    def game_details(id)
       data = JSON.parse(http.fetch("https://store.steampowered.com/api/appdetails?appids=#{id}&l=english&cc=US"))
       entry = data[id.to_s]
-      return false if entry.is_a?(Hash) && entry["success"] == false
+      return if entry.is_a?(Hash) && entry["success"] == false
       raise Collectors::Error, "Steam app details unavailable for #{id}" unless entry.is_a?(Hash) && entry["success"] == true
 
-      entry.dig("data", "type") == "game"
+      entry["data"] if entry.dig("data", "type") == "game"
     rescue News::HttpClient::Error => e
-      return false if [404, 410].include?(e.status)
+      return if [404, 410].include?(e.status)
 
       Collectors.raise_http_error(e)
     end

@@ -38,6 +38,13 @@ Rails.application.config.after_initialize do
       "cron" => News::Scheduler.cron_expression
     }
   )
+
+  Sidekiq::Cron::Job.load_from_hash(
+    "game_intelligence_recheck_steam" => {
+      "class" => "GameIntelligence::RecheckSteamCandidatesJob",
+      "cron" => "*/5 * * * *"
+    }
+  )
 end
 
 def remove_cron_job(name)

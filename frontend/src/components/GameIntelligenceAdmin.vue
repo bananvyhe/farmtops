@@ -146,10 +146,11 @@ onMounted(load)
       #{{ run.id }} · {{ run.collector }} · {{ statusLabel(run.status) }} {{ run.error }}
       <button v-if="run.status === 'failed'" @click="save('run/' + run.id)">Повторить</button>
     </li></ul>
-    <h3>Поиск и выбор Steam</h3>
-    <p>Откройте AppID, проверьте игру и выберите вариант. После подтверждения профиль сохранится, а сбор для выбранной новости начнётся в фоне.</p>
+    <h3>Поиск Steam требует проверки</h3>
+    <p>При совпадении названия выбирается игра с самой поздней датой выхода. Если игры нет в Steam, она пропускается. Здесь остаются случаи без однозначного выбора.</p>
     <ul><li v-for="item in data.steam_lookups" :key="item.game_id">
       <strong>{{ item.game }}</strong> · {{ statusLabel(item.status) }} {{ item.error }}
+      <button @click="save('steam_skip/' + item.game_id)">Пропустить</button>
       <label v-if="item.articles?.length">Новость для сбора
         <select v-model="selectedArticles[item.game_id]">
           <option v-for="article in item.articles" :key="article.id" :value="article.id">{{ article.title }}</option>
@@ -157,7 +158,7 @@ onMounted(load)
       </label>
       <p v-else>Связанных новостей нет. Можно сохранить только профиль.</p>
       <div v-for="candidate in item.candidates" :key="candidate.id">
-        {{ candidate.name }} · <a :href="`https://store.steampowered.com/app/${candidate.id}/`" target="_blank" rel="noopener noreferrer">AppID {{ candidate.id }} ↗</a>
+        {{ candidate.name }} <span v-if="candidate.release_date">· {{ candidate.release_date }}</span> · <a :href="`https://store.steampowered.com/app/${candidate.id}/`" target="_blank" rel="noopener noreferrer">AppID {{ candidate.id }} ↗</a>
         <button :disabled="selecting === item.game_id" @click="selectCandidate(item, candidate)">Выбрать и собрать</button>
       </div>
     </li></ul>

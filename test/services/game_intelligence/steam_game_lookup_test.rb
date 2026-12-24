@@ -41,10 +41,41 @@ class GameIntelligenceSteamGameLookupTest < ActiveSupport::TestCase
     assert_empty @game.game_source_profiles
   end
 
+  test "chooses the latest release among exact matching games" do
+    http = Http.new([{ id: 1, name: @game.name }, { id: 2, name: @game.name }])
+    original = http.method(:fetch)
+    http.define_singleton_method(:fetch) do |url|
+      if url.include?("/appdetails")
+        id = URI.decode_www_form(URI.parse(url).query).to_h.fetch("appids")
+        date = id == "1" ? "Jan 1, 2020" : "Jan 1, 2024"
+        { id => { success: true, data: { type: "game", release_date: { date: date } } } }.to_json
+      else
+        original.call(url)
+      end
+    end
+    assert_equal "2", GameIntelligence::SteamGameLookup.new(game: @game, http: http).call.external_id
+  end
+
+  test "skipped lookup stays skipped even during backfill until the name changes" do
+    GameSteamLookup.create!(game: @game, status: :skipped, searched_at: Time.current)
+    http = Http.new([{ id: 123, name: @game.name }])
+    assert_nil GameIntelligence::SteamGameLookup.new(game: @game, http: http, refresh: true).call
+    assert_empty http.urls
+  end
+
   test "aliases can resolve a localized name" do
     @game.game_aliases.create!(name: "English Title")
     http = Http.new([{ id: 123, name: "English Title" }])
     assert_equal "123", GameIntelligence::SteamGameLookup.new(game: @game, http: http).call.external_id
+  end
+
+  test "explicit refresh reevaluates a cached unresolved lookup" do
+    GameSteamLookup.create!(game: @game, status: :not_found, searched_at: Time.current)
+    http = Http.new([{ id: 123, name: @game.name }])
+    assert_nil GameIntelligence::SteamGameLookup.new(game: @game, http: http).call
+    assert_empty http.urls
+    profile = GameIntelligence::SteamGameLookup.new(game: @game, http: http, refresh: true).call
+    assert_equal "123", profile.external_id
   end
 
   test "disabled Steam source is respected" do

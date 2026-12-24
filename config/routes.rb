@@ -67,6 +67,7 @@ Rails.application.routes.draw do
       delete "game_intelligence/review/:id", to: "game_intelligence#dismiss_review"
       post "game_intelligence/run/:id", to: "game_intelligence#retry_run"
       post "game_intelligence/steam_candidate/:game_id", to: "game_intelligence#select_steam_candidate"
+        post "game_intelligence/steam_skip/:game_id", to: "game_intelligence#skip_steam_lookup"
       post "news_queue/kick", to: "news_queue#kick"
       resources :users, only: %i[index update destroy]
       resources :tariffs, only: %i[index create update destroy]

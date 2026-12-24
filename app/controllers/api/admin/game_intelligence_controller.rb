@@ -31,6 +31,9 @@ module Api
           },
           aliases: GameAlias.includes(:game).order(:id).map { |a| { id: a.id, game: a.game.name, name: a.name } },
           steam_lookups: GameSteamLookup.includes(:game)
+            .where(status: "ambiguous")
+            .where.not(game_id: GameSourceProfile.joins(:game_data_source)
+              .where(game_data_sources: { key: "steam" }).select(:game_id))
             .order(searched_at: :desc).limit(100).map { |lookup|
               { game: lookup.game.name, game_id: lookup.game_id, status: lookup.status,
               candidates: lookup.candidates, error: lookup.error,
@@ -114,6 +117,15 @@ module Api
         render json: { error: e.message }, status: :service_unavailable
       rescue GameIntelligence::SelectSteamCandidate::Error => e
         render json: { error: e.message }, status: :unprocessable_entity
+      end
+
+      def skip_steam_lookup
+        lookup = GameSteamLookup.find_by!(game_id: params[:game_id])
+        lookup.with_lock do
+          return render json: { error: "Профиль уже найден" }, status: :unprocessable_entity if lookup.matched?
+          lookup.update!(status: :skipped, searched_at: Time.current, error: nil)
+        end
+        head :no_content
       end
     end
   end
