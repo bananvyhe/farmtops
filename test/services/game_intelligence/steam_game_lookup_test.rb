@@ -70,7 +70,8 @@ class GameIntelligenceSteamGameLookupTest < ActiveSupport::TestCase
   end
 
   test "explicit refresh reevaluates a cached unresolved lookup" do
-    GameSteamLookup.create!(game: @game, status: :not_found, searched_at: Time.current)
+    @game.update_column(:updated_at, 3.days.ago)
+    GameSteamLookup.create!(game: @game, status: :not_found, searched_at: 2.days.ago)
     http = Http.new([{ id: 123, name: @game.name }])
     assert_nil GameIntelligence::SteamGameLookup.new(game: @game, http: http).call
     assert_empty http.urls

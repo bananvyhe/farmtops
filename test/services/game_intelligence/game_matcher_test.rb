@@ -61,4 +61,28 @@ class GameIntelligenceGameMatcherTest < ActiveSupport::TestCase
     GameIntelligence::GameMatcher.new(article: news).call
     assert_equal target, news.reload.news_article_game.game
   end
+
+  test "links the parent game for an explicitly named expansion" do
+    parent = game("World of Warcraft")
+    game("Forever")
+    news = article("Forever is an expansion for World of Warcraft")
+    GameIntelligence::GameMatcher.new(article: news).call
+    assert_equal parent, news.reload.news_article_game.game
+  end
+
+  test "queues recognition when an expansion has no known parent" do
+    game("Forever")
+    news = article("Forever is an expansion for an unnamed MMO")
+    GameIntelligence::GameMatcher.new(article: news).call
+    assert_nil news.reload.news_article_game
+    assert news.game_match_review.recognition_requested_at
+  end
+
+  test "links a catalog parent when the title starts with it" do
+    parent = game("World of Warcraft")
+    game("Forever")
+    news = article("World of Warcraft: Forever expansion announced")
+    GameIntelligence::GameMatcher.new(article: news).call
+    assert_equal parent, news.reload.news_article_game.game
+  end
 end

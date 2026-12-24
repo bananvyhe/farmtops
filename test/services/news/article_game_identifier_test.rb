@@ -138,6 +138,24 @@ class News::ArticleGameIdentifierTest < ActiveSupport::TestCase
     assert_equal "title_pattern", article.news_article_game.model
   end
 
+  test "uses the parent instead of the expansion returned by the recognizer" do
+    parent = Game.create!(name: "World of Warcraft", slug: "world-of-warcraft")
+    article = build_article
+    article.update!(source_title: "Forever is an expansion for World of Warcraft")
+    result = News::GameIdentification::Result.new(status: "ok", identified_game_name: "Forever", confidence: 1.0)
+    News::ArticleGameIdentifier.new(article: article, client: FakeClient.new(result)).call
+    assert_equal parent, article.reload.news_article_game.game
+  end
+
+  test "does not link the expansion alone when the parent is unknown" do
+    article = build_article
+    article.update!(source_title: "Forever is an expansion for an unnamed MMO")
+    result = News::GameIdentification::Result.new(status: "ok", identified_game_name: "Forever", confidence: 1.0)
+    News::ArticleGameIdentifier.new(article: article, client: FakeClient.new(result)).call
+    assert_nil article.reload.news_article_game.game
+    assert_equal "unknown", article.news_article_game.identified_game_name
+  end
+
   test "stores an uncertain result without linking the article to a game" do
     article = build_article
     result = News::GameIdentification::Result.new(

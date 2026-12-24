@@ -23,6 +23,10 @@ module Api
               status: r.legacy_unavailable_players? ? "skipped" : r.status,
               error: r.legacy_unavailable_players? ? r.players_unavailable_message : r.error, finished_at: r.finished_at }
           },
+          daily_runs: GameDailyCollectionRun.includes(game_source_profile: :game).order(created_at: :desc).limit(100).map { |r|
+            { id: r.id, game: r.game_source_profile.game.name, date: r.collection_date,
+              collector: r.collector, status: r.status, error: r.error }
+          },
           reviews: GameMatchReview.pending.includes(:news_article).order(:id).limit(100).map { |r|
             { id: r.id, article_id: r.news_article_id, title: r.news_article.title, candidates: r.candidates,
               recognition_error: r.recognition_error, recognition_finished_at: r.recognition_finished_at,

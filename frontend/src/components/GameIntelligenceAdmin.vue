@@ -146,6 +146,11 @@ onMounted(load)
       #{{ run.id }} · {{ run.collector }} · {{ statusLabel(run.status) }} {{ run.error }}
       <button v-if="run.status === 'failed'" @click="save('run/' + run.id)">Повторить</button>
     </li></ul>
+    <h3>Суточные измерения Steam</h3>
+    <p>Ежедневно с 04:00 UTC собираются число игроков и отзывы для игр с профилем Steam. Измерения сохраняются для будущих графиков.</p>
+    <ul><li v-for="run in (data.daily_runs || [])" :key="run.id">
+      {{ run.date }} · {{ run.game }} · {{ run.collector }} · {{ statusLabel(run.status) }} {{ run.error }}
+    </li></ul>
     <h3>Поиск Steam требует проверки</h3>
     <p>При совпадении названия выбирается игра с самой поздней датой выхода. Если игры нет в Steam, она пропускается. Здесь остаются случаи без однозначного выбора.</p>
     <ul><li v-for="item in data.steam_lookups" :key="item.game_id">

@@ -71,7 +71,8 @@ module GameIntelligence
 
     def cached_result?
       lookup = GameSteamLookup.find_by(game: game)
-      return false unless lookup && lookup.searched_at > 24.hours.ago
+      return false unless lookup
+      return false if !lookup.not_found? && lookup.searched_at <= 24.hours.ago
       return false unless lookup.not_found? || lookup.ambiguous? ||
         (lookup.failed? && lookup.error.to_s.start_with?("GameIntelligence::Collectors::PermanentError:"))
       return false if game.updated_at > lookup.searched_at || game.game_aliases.where("updated_at > ?", lookup.searched_at).exists?

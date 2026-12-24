@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.0].define(version: 2026_12_24_000000) do
+ActiveRecord::Schema[8.0].define(version: 2026_12_24_010000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -51,6 +51,20 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_24_000000) do
     t.index ["game_source_profile_id"], name: "index_game_collection_runs_on_game_source_profile_id"
     t.index ["news_article_id", "game_source_profile_id", "collector"], name: "idx_game_collection_runs_trigger", unique: true
     t.index ["news_article_id"], name: "index_game_collection_runs_on_news_article_id"
+  end
+
+  create_table "game_daily_collection_runs", force: :cascade do |t|
+    t.bigint "game_source_profile_id", null: false
+    t.date "collection_date", null: false
+    t.string "collector", null: false
+    t.string "status", default: "pending", null: false
+    t.text "error"
+    t.datetime "started_at"
+    t.datetime "finished_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["game_source_profile_id", "collection_date", "collector"], name: "index_game_daily_runs_on_profile_date_collector", unique: true
+    t.index ["game_source_profile_id"], name: "index_game_daily_collection_runs_on_game_source_profile_id"
   end
 
   create_table "game_data_sources", force: :cascade do |t|
@@ -489,6 +503,7 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_24_000000) do
   add_foreign_key "game_aliases", "games", on_delete: :cascade
   add_foreign_key "game_collection_runs", "game_source_profiles", on_delete: :cascade
   add_foreign_key "game_collection_runs", "news_articles", on_delete: :cascade
+  add_foreign_key "game_daily_collection_runs", "game_source_profiles", on_delete: :cascade
   add_foreign_key "game_events", "game_source_profiles"
   add_foreign_key "game_events", "games"
   add_foreign_key "game_match_reviews", "games", column: "resolved_game_id"

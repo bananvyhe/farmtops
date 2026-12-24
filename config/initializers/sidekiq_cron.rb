@@ -42,7 +42,11 @@ Rails.application.config.after_initialize do
   Sidekiq::Cron::Job.load_from_hash(
     "game_intelligence_recheck_steam" => {
       "class" => "GameIntelligence::RecheckSteamCandidatesJob",
-      "cron" => "*/5 * * * *"
+      "cron" => "0 3 * * * UTC"
+    },
+    "game_intelligence_daily_steam" => {
+      "class" => "GameIntelligence::DailySteamProfilesJob",
+      "cron" => "0 4 * * * UTC"
     }
   )
 end

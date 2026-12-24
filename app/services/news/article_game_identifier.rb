@@ -61,14 +61,24 @@ module News
     def apply_result!(result)
       identified_game_name = result.identified_game_name.to_s.strip.presence || "unknown"
       slug = result.slug.to_s.strip.presence || normalized_slug(identified_game_name)
-      title_name = GameIntelligence::TitleGameName.call(source_title) if result.status.to_s == "ok"
+      context = GameIntelligence::AddonGameContext.new(title: source_title, preview: source_preview_text)
+      parent = context.parent_game if context.addon?
+      title_name = GameIntelligence::TitleGameName.call(source_title) if result.status.to_s == "ok" && !context.addon?
       use_title = title_name && GameAlias.normalize(title_name) != GameAlias.normalize(identified_game_name)
-      if use_title
+      if parent
+        identified_game_name = parent.name
+        slug = parent.slug
+        game = parent
+      elsif context.addon? && context.addon_name?(identified_game_name)
+        identified_game_name = "unknown"
+        slug = nil
+      elsif use_title
         identified_game_name = title_name
         slug = normalized_slug(title_name)
         game = game_for_result(title_name, slug, nil)
       elsif confident_result?(result, identified_game_name)
-        game = game_for_result(identified_game_name, slug, result.external_game_id)
+        slug = normalized_slug(identified_game_name) if context.addon?
+        game = game_for_result(identified_game_name, slug, context.addon? ? nil : result.external_game_id)
       end
 
       article_game = article.news_article_game || article.build_news_article_game
@@ -76,9 +86,9 @@ module News
         game: game,
         request_id: result.request_id.presence || article_game.request_id.presence || SecureRandom.uuid,
         identified_game_name: identified_game_name,
-        confidence: use_title ? 0.95 : result.confidence,
-        model: use_title ? "title_pattern" : result.model.presence,
-        external_game_id: use_title ? nil : result.external_game_id.presence,
+        confidence: parent ? 1 : (use_title ? 0.95 : result.confidence),
+        model: parent ? "addon_parent" : (use_title ? "title_pattern" : result.model.presence),
+        external_game_id: (result.external_game_id.presence unless use_title || context.addon? || identified_game_name == "unknown"),
         slug: slug,
         raw_response: result_to_raw_response(result).merge("title_match" => (title_name if use_title)).compact
       )

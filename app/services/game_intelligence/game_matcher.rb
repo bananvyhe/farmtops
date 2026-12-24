@@ -14,6 +14,24 @@ module GameIntelligence
     end
 
     def call
+      context = AddonGameContext.new(title: article.source_title.presence || article.title,
+        preview: article.source_preview_text.presence || article.preview_text)
+      if context.addon?
+        parent = context.parent_game
+        article.with_lock do
+          return if article.reload.news_article_game.present? || article.game_match_review.present?
+
+          if parent
+            article.create_news_article_game!(game: parent, request_id: "matcher:#{article.id}",
+              identified_game_name: parent.name, slug: parent.slug, confidence: 1,
+              model: "addon_parent", raw_response: { "basis" => "explicit_addon_parent" })
+          else
+            article.create_game_match_review!(candidates: [], recognition_requested_at: Time.current)
+          end
+        end
+        return
+      end
+
       candidates = candidates_for_article
       article.with_lock do
         return if article.reload.news_article_game.present? || article.game_match_review.present?
