@@ -4,7 +4,7 @@ const DEFAULT_DESCRIPTION = "Farmspot — новости, поиск групп�
 
 function getSiteOrigin() {
   if (import.meta.env.PROD) {
-    return import.meta.env.VITE_SITE_URL || FALLBACK_ORIGIN
+    return FALLBACK_ORIGIN
   }
 
   if (typeof window !== "undefined" && window.location?.origin) {
@@ -70,6 +70,34 @@ export function setSeo({
   const resolvedDescription = normalizeDescription(description)
   const resolvedCanonical = getAbsoluteUrl(canonicalPath || window.location.pathname)
 
+  let structuredData = document.getElementById("page-structured-data")
+  if (!structuredData) {
+    structuredData = document.createElement("script")
+    structuredData.id = "page-structured-data"
+    structuredData.type = "application/ld+json"
+    document.head.appendChild(structuredData)
+  }
+  const schema = type === "article"
+    ? {
+        "@context": "https://schema.org",
+        "@type": "NewsArticle",
+        headline: title,
+        description: resolvedDescription,
+        mainEntityOfPage: resolvedCanonical,
+        publisher: { "@type": "Organization", name: SITE_NAME, url: getAbsoluteUrl("/") },
+        ...(image ? { image: new URL(image, getSiteOrigin()).toString() } : {}),
+        ...(publishedTime ? { datePublished: publishedTime } : {}),
+        ...(modifiedTime ? { dateModified: modifiedTime } : {})
+      }
+    : {
+        "@context": "https://schema.org",
+        "@type": "WebPage",
+        name: resolvedTitle,
+        description: resolvedDescription,
+        url: resolvedCanonical
+      }
+  structuredData.textContent = JSON.stringify(schema)
+
   document.title = resolvedTitle
   setMetaTag('meta[name="description"]', { name: "description", content: resolvedDescription })
   setMetaTag('meta[name="robots"]', { name: "robots", content: robots })
@@ -78,7 +106,7 @@ export function setSeo({
   setMetaTag('meta[property="og:description"]', { property: "og:description", content: resolvedDescription })
   setMetaTag('meta[property="og:url"]', { property: "og:url", content: resolvedCanonical })
   setMetaTag('meta[property="og:type"]', { property: "og:type", content: type })
-  setMetaTag('meta[name="twitter:card"]', { name: "twitter:card", content: image ? "summary_large_image" : "summary" })
+  setMetaTag('meta[name="twitter:card"]', { name: "twitter:card", content: "summary_large_image" })
   setMetaTag('meta[name="twitter:title"]', { name: "twitter:title", content: resolvedTitle })
   setMetaTag('meta[name="twitter:description"]', { name: "twitter:description", content: resolvedDescription })
   setLinkTag('link[rel="canonical"]', { rel: "canonical", href: resolvedCanonical })
@@ -112,13 +140,11 @@ export function setSeo({
     document.head.appendChild(element)
   })
 
-  if (image) {
-    const resolvedImage = image.startsWith("http") ? image : getAbsoluteUrl(image)
+  const socialImage = image || "/og-farmspot.png"
+  if (socialImage) {
+    const resolvedImage = socialImage.startsWith("http") ? socialImage : getAbsoluteUrl(socialImage)
     setMetaTag('meta[property="og:image"]', { property: "og:image", content: resolvedImage })
     setMetaTag('meta[name="twitter:image"]', { name: "twitter:image", content: resolvedImage })
-  } else {
-    removeMetaTag('meta[property="og:image"]')
-    removeMetaTag('meta[name="twitter:image"]')
   }
 
   if (publishedTime) {

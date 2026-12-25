@@ -19,6 +19,9 @@ Rails.application.routes.draw do
 
   get "robots.txt", to: "public_assets#robots", defaults: { format: :txt }
   get "sitemap.xml", to: "public_assets#sitemap", defaults: { format: :xml }
+  get "/news", to: "public_pages#news"
+  get "/news/:id", to: "public_pages#article", constraints: { id: /[0-9]+/ }
+  get "/games/:id", to: "public_pages#game", constraints: { id: /[0-9]+/ }
 
   get "up" => "rails/health#show", as: :rails_health_check
   mount ActionCable.server => "/cable"

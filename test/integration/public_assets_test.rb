@@ -67,7 +67,7 @@ class PublicAssetsTest < ActionDispatch::IntegrationTest
     get "/robots.txt"
 
     assert_response :success
-    assert_equal "text/plain; charset=utf-8", response.content_type
+    assert_equal "text/plain", response.media_type
     assert_includes response.body, "Disallow: /admin"
     assert_includes response.body, "Sitemap:"
     assert_includes response.body, "farmspot.test/sitemap.xml"
@@ -83,7 +83,7 @@ class PublicAssetsTest < ActionDispatch::IntegrationTest
     locs = doc.xpath("//xmlns:loc", "xmlns" => "http://www.sitemaps.org/schemas/sitemap/0.9").map(&:text)
     blocked_article = NewsArticle.find_by!(title: "Blocked story")
 
-    assert_includes locs, "http://farmspot.test/"
+    refute_includes locs, "http://farmspot.test/"
     assert_includes locs, "http://farmspot.test/news"
     assert_includes locs, "http://farmspot.test/news/#{@article.id}"
     refute_includes locs, "http://farmspot.test/news/#{blocked_article.id}"

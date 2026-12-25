@@ -9,6 +9,15 @@
 
 # Make sure RUBY_VERSION matches the Ruby version in .ruby-version
 ARG RUBY_VERSION=3.3.5
+FROM node:20-alpine AS frontend-build
+WORKDIR /app/frontend
+COPY frontend/package*.json ./
+RUN npm ci
+COPY frontend/ ./
+ARG VITE_SITE_URL=https://farmspot.ru
+ENV VITE_SITE_URL=$VITE_SITE_URL
+RUN npm run build
+
 FROM docker.io/library/ruby:$RUBY_VERSION-slim AS base
 
 # Rails app lives here
@@ -41,6 +50,7 @@ RUN bundle install && \
 
 # Copy application code
 COPY . .
+COPY --from=frontend-build /app/frontend/dist/index.html /rails/seo-shell.html
 
 # Precompile bootsnap code for faster boot times
 RUN bundle exec bootsnap precompile app/ lib/

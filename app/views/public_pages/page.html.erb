@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title><%= @title %> · Farmspot</title>
+    <meta name="description" content="<%= @description %>">
+    <meta name="robots" content="index, follow">
+    <link rel="canonical" href="<%= page_url %>">
+    <meta property="og:site_name" content="Farmspot">
+    <meta property="og:type" content="<%= @article ? 'article' : 'website' %>">
+    <meta property="og:title" content="<%= @title %>">
+    <meta property="og:description" content="<%= @description %>">
+    <meta property="og:url" content="<%= page_url %>">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta property="og:image" content="<%= social_image %>">
+    <meta name="twitter:image" content="<%= social_image %>">
+    <script id="page-structured-data" type="application/ld+json"><%= raw json_escape(structured_data) %></script>
+    <%= raw page_assets %>
+  </head>
+  <body>
+    <div id="app">
+      <header><nav><a href="/news">Новости Farmspot</a></nav></header>
+      <main>
+        <h1><%= @title %></h1>
+        <% if @article %>
+          <p><%= @article.body_text.presence || @description %></p>
+          <% if @game %><p><a href="/games/<%= @game.id %>">Статистика <%= @game.name %></a></p><% end %>
+        <% else %>
+          <p><%= @description %></p>
+          <% @articles.each do |article| %>
+            <article><h2><a href="/news/<%= article.id %>"><%= article.title.presence || 'Новость' %></a></h2>
+              <p><%= page_description(article.preview_text) %></p></article>
+          <% end %>
+        <% end %>
+      </main>
+    </div>
+  </body>
+</html>

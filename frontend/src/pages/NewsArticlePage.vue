@@ -291,6 +291,7 @@ onMounted(() => {
 
         <div class="news-article-links">
           <a :href="article.canonical_url" target="_blank" rel="noreferrer">Открыть оригинал</a>
+          <RouterLink v-if="article.game" :to="`/games/${article.game.id}`">Статистика игры</RouterLink>
           <NewsGameActions
             v-if="article"
             :article="article"
