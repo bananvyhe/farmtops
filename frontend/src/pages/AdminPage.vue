@@ -1,11 +1,29 @@
 <script setup>
-import { onMounted, reactive, ref } from "vue"
+import { computed, onMounted, reactive, ref, watch } from "vue"
 import { api } from "../api"
 import { sessionState } from "../useSession"
 import GameIntelligenceAdmin from "../components/GameIntelligenceAdmin.vue"
 import GameCatalogAdmin from "../components/GameCatalogAdmin.vue"
+import AdminPagination from "../components/AdminPagination.vue"
 
 const users = ref([])
+const userPage = ref(1)
+const userPageSize = ref(25)
+const tariffPage = ref(1)
+const tariffPageSize = ref(25)
+const userSearch = ref("")
+const filteredUsers = computed(() => users.value.filter(user =>
+  user.email.toLowerCase().includes((userSearch.value || "").trim().toLowerCase())))
+const visibleUsers = computed(() => filteredUsers.value.slice(
+  (userPage.value - 1) * userPageSize.value, userPage.value * userPageSize.value))
+const visibleTariffs = computed(() => tariffs.value.slice(
+  (tariffPage.value - 1) * tariffPageSize.value, tariffPage.value * tariffPageSize.value))
+watch([() => filteredUsers.value.length, userPageSize], () => {
+  userPage.value = Math.min(userPage.value, Math.max(1, Math.ceil(filteredUsers.value.length / userPageSize.value)))
+})
+watch([() => tariffs.value.length, tariffPageSize], () => {
+  tariffPage.value = Math.min(tariffPage.value, Math.max(1, Math.ceil(tariffs.value.length / tariffPageSize.value)))
+})
 const tariffs = ref([])
 const error = ref("")
 const queueMessage = ref("")
@@ -101,7 +119,7 @@ onMounted(loadAdmin)
 </script>
 
 <template>
-  <main class="page-grid admin-page" v-if="sessionState.user?.role === 'admin'">
+  <v-theme-provider theme="dark" tag="main" with-background class="page-grid admin-page" v-if="sessionState.user?.role === 'admin'">
     <GameCatalogAdmin />
     <GameIntelligenceAdmin />
     <section class="card card-wide">
@@ -111,10 +129,10 @@ onMounted(loadAdmin)
     </section>
     <section class="card">
       <h2>Месячные тарифы</h2>
-      <table>
+      <v-table>
         <thead><tr><th>Название</th><th>Цена в месяц</th><th>Списание в час</th><th>Дней</th><th></th></tr></thead>
         <tbody>
-          <tr v-for="tariff in tariffs" :key="tariff.id">
+          <tr v-for="tariff in visibleTariffs" :key="tariff.id">
             <td>{{ tariff.name }}</td>
             <td>{{ formatCurrency(tariff.monthly_price_cents) }}</td>
             <td>{{ formatCurrency(tariff.hourly_rate_cents) }}</td>
@@ -132,7 +150,8 @@ onMounted(loadAdmin)
             </td>
           </tr>
         </tbody>
-      </table>
+      </v-table>
+      <AdminPagination v-model:page="tariffPage" v-model:size="tariffPageSize" :total="tariffs.length" />
     </section>
 
     <section class="card">
@@ -152,10 +171,12 @@ onMounted(loadAdmin)
 
     <section class="card card-wide">
       <h2>Пользователи</h2>
-      <table>
+      <v-text-field v-model="userSearch" label="Поиск по e-mail" clearable density="compact"
+        variant="outlined" hide-details class="mb-3" @update:model-value="userPage = 1" />
+      <v-table>
         <thead><tr><th>E-mail</th><th>Роль</th><th>Тариф</th><th>Ручное списание</th><th>Баланс</th><th>Шарды</th><th>Активен</th><th></th><th></th></tr></thead>
         <tbody>
-          <tr v-for="user in users" :key="user.id">
+          <tr v-for="user in visibleUsers" :key="user.id">
             <td>{{ user.email }}</td>
             <td>
               <select v-model="user.role">
@@ -195,8 +216,9 @@ onMounted(loadAdmin)
             </td>
           </tr>
         </tbody>
-      </table>
+      </v-table>
+      <AdminPagination v-model:page="userPage" v-model:size="userPageSize" :total="filteredUsers.length" />
     </section>
     <p v-if="error" class="error">{{ error }}</p>
-  </main>
+  </v-theme-provider>
 </template>
