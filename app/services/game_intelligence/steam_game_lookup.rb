@@ -15,7 +15,13 @@ module GameIntelligence
       return unless source.config["enabled"] == true
 
       existing = GameSourceProfile.find_by(game: game, game_data_source: source)
-      return existing if existing
+      if existing
+        if @refresh
+          details = game_details(existing.external_id)
+          ReconcileSteamGame.new(game: game, profile: existing, steam_name: details["name"]).call if details&.dig("name").present?
+        end
+        return existing
+      end
       return if skipped_result?
       return if !@refresh && cached_result?
 
@@ -25,16 +31,30 @@ module GameIntelligence
       exact = results.select { |item| normalized.include?(GameAlias.normalize(item["name"])) }
       matches = exact.filter_map do |item|
         details = game_details(item.fetch("id"))
-        item.merge("release_date" => release_date(details)) if details
+        next if details && details["name"].present? && !normalized.include?(GameAlias.normalize(details["name"]))
+
+        item.merge("release_date" => release_date(details), "steam_name" => details["name"]) if details
       end
       duplicate_name = Game.where(normalized_name: game.normalized_name).where.not(id: game.id).exists?
       selected = newest_match(matches)
       assigned_elsewhere = selected && GameSourceProfile.where(game_data_source: source,
         external_id: selected.fetch("id").to_s).where.not(game_id: game.id).exists?
+      if assigned_elsewhere && selected["steam_name"].present?
+        profile = GameSourceProfile.find_by!(game_data_source: source, external_id: selected.fetch("id").to_s)
+        begin
+          canonical = ReconcileSteamGame.new(game: game, profile: profile, steam_name: selected["steam_name"]).call
+          GameSteamLookup.find_or_initialize_by(game_id: canonical.game_id).update!(
+            status: :matched, searched_at: Time.current, error: nil,
+            candidates: [selected.slice("id", "name", "release_date")])
+          return canonical
+        rescue ReconcileSteamGame::Conflict => e
+          conflict_message = e.message
+        end
+      end
       conflict = matches.any? && (duplicate_name || assigned_elsewhere)
       status = conflict ? :ambiguous : (selected ? :matched : (matches.empty? ? :not_found : :ambiguous))
 
-      game.with_lock do
+      profile = game.with_lock do
         profile = nil
         if status == :matched
           profile = GameSourceProfile.find_or_create_by!(game: game, game_data_source: source) do |record|
@@ -43,10 +63,14 @@ module GameIntelligence
         end
         lookup = GameSteamLookup.find_or_initialize_by(game: game)
         lookup.update!(status: status, searched_at: Time.current,
-          error: conflict ? "В каталоге есть одноимённая игра или AppID уже привязан к другой игре" : nil,
+          error: conflict ? (conflict_message || "В каталоге есть одноимённая игра или AppID уже привязан к другой игре") : nil,
           candidates: (matches.presence || results).first(20).map { |item| item.slice("id", "name", "release_date") })
         profile
       end
+      if profile && selected["steam_name"].present?
+        ReconcileSteamGame.new(game: game, profile: profile, steam_name: selected["steam_name"]).call
+      end
+      profile
     rescue Collectors::PermanentError => e
       GameSteamLookup.find_or_initialize_by(game: game).update!(
         status: :failed, searched_at: Time.current, error: "#{e.class}: #{e.message}".truncate(2000)

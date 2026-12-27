@@ -24,7 +24,18 @@ module GameIntelligence
         NewsArticle.joins(:news_article_game).where(news_article_games: { game_id: game.id }).recent.first
       end
       existing = GameSourceProfile.find_by(game_data_source: source, external_id: app_id)
-      raise Error, "AppID уже связан с другой игрой" if existing && existing.game_id != game.id
+      if existing && existing.game_id != game.id
+        steam_name = verify_candidate!(candidate)
+        begin
+          profile = ReconcileSteamGame.new(game: game, profile: existing, steam_name: steam_name).call
+        rescue ReconcileSteamGame::Conflict => e
+          raise Error, e.message
+        end
+        GameSteamLookup.find_or_initialize_by(game_id: profile.game_id).update!(
+          status: :matched, searched_at: Time.current, error: nil, candidates: [candidate])
+        CollectSelectedSteamJob.perform_async(article.id, profile.id) if article
+        return { profile_id: profile.id, game_id: profile.game_id, article_id: article&.id, queued: article.present? }
+      end
       verify_candidate!(candidate) unless existing
 
       profile = nil
@@ -56,6 +67,7 @@ module GameIntelligence
       unless details.is_a?(Hash) && details["type"] == "game" && GameAlias.normalize(details["name"]) == GameAlias.normalize(candidate["name"])
         raise Error, "Название или тип приложения Steam не совпадает с кандидатом"
       end
+      details["name"]
     rescue News::HttpClient::Error, JSON::ParserError => e
       raise Unavailable, "Не удалось проверить AppID в Steam: #{e.message}"
     end
