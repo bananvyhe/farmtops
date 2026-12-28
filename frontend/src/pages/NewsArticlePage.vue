@@ -22,6 +22,7 @@ const primeStartsAt = ref("")
 const loadingGamePrimeOverlaps = ref(false)
 const gamePrimeError = ref("")
 const failedArticleImage = ref(false)
+let articleRequest = 0
 
 async function toggleGamePrimeOverlaps() {
   if (!showGamePrimeOverlaps.value || !article.value?.game?.id) return
@@ -119,15 +120,7 @@ const articleTags = computed(() => {
 watch(
   () => article.value,
   (nextArticle) => {
-    if (!nextArticle) {
-      setSeo({
-        title: "Новость",
-        description: "Открыть новость Farmspot.",
-        canonicalPath: `/news/${route.params.id}`,
-        robots: "index, follow"
-      })
-      return
-    }
+    if (!nextArticle) return
 
     setSeo({
       title: nextArticle.title,
@@ -164,6 +157,9 @@ function syncGameBookmarkInArticle(bookmarked, bookmarksCount, game = null) {
 }
 
 async function loadArticle() {
+  const request = ++articleRequest
+  const id = route.params.id
+  article.value = null
   loading.value = true
   failedArticleImage.value = false
   error.value = ""
@@ -173,7 +169,8 @@ async function loadArticle() {
   gamePrimeError.value = ""
 
   try {
-    const data = await api.newsArticle(route.params.id)
+    const data = await api.newsArticle(id)
+    if (request !== articleRequest) return
     article.value = data.article
 
     if (data.article?.game?.id) {
@@ -185,27 +182,16 @@ async function loadArticle() {
       api.markNewsReads({ article_ids: [data.article.id] }).catch(() => {})
     }
   } catch (err) {
+    if (request !== articleRequest) return
     if (err.status === 404) {
       article.value = null
-      setSeo({
-        title: "Новость не найдена",
-        description: "Запрошенная новость не найдена.",
-        canonicalPath: `/news/${route.params.id}`,
-        robots: "noindex, nofollow"
-      })
       error.value = "Запрошенная новость не найдена."
       return
     }
 
-    setSeo({
-      title: "Новость временно недоступна",
-      description: "Не удалось загрузить новость. Попробуйте открыть страницу позже.",
-      canonicalPath: `/news/${route.params.id}`,
-      robots: "noindex, follow"
-    })
     error.value = err.message
   } finally {
-    loading.value = false
+    if (request === articleRequest) loading.value = false
   }
 }
 
