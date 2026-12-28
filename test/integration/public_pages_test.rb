@@ -44,4 +44,14 @@ class PublicPagesTest < ActionDispatch::IntegrationTest
     get "/games/999999999"
     assert_response :not_found
   end
+
+  test "game pages remain available with noindex" do
+    game = Game.create!(name: "Example game", slug: "example-game")
+    get "/games/#{game.id}"
+    assert_response :success
+    assert_select 'meta[name="robots"][content="noindex, follow"]'
+    assert_select 'link[rel="canonical"][href=?]', "http://farmspot.test/games/#{game.id}"
+    get "/news/#{@article.id}"
+    assert_select 'meta[name="robots"][content="index, follow"]'
+  end
 end

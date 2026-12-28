@@ -64,7 +64,7 @@ const routes = [
   {
     path: "/games/:id",
     component: () => import("./pages/GameIntelligencePage.vue"),
-    meta: { title: "Статистика игры" }
+    meta: { title: "Статистика игры", robots: "noindex, follow" }
   },
   {
     path: "/profile",

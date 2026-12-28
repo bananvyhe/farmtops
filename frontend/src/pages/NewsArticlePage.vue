@@ -1,5 +1,5 @@
 <script setup>
-import { computed, onMounted, ref, watch } from "vue"
+import { computed, defineAsyncComponent, onMounted, ref, watch } from "vue"
 import { useRoute, useRouter } from "vue-router"
 import { api } from "../api"
 import { useNewsUiStore } from "../stores/newsUi"
@@ -7,6 +7,8 @@ import { sessionState } from "../useSession"
 import { setSeo } from "../seo"
 import NewsGameActions from "../components/NewsGameActions.vue"
 import PrimeOverlapGrid from "../components/PrimeOverlapGrid.vue"
+
+const SteamHistoryChart = defineAsyncComponent(() => import("../components/SteamHistoryChart.vue"))
 
 const route = useRoute()
 const router = useRouter()
@@ -269,6 +271,8 @@ onMounted(() => {
           <small>Обновлено {{ formatDate(steamStats.observed_at) }}</small>
           <small v-if="article.intelligence_snapshot?.basis === 'collection_time'">Снимок сохранён при сборе {{ formatDate(article.intelligence_snapshot.captured_at) }}</small>
         </section>
+        <SteamHistoryChart v-if="article.steam_history && Object.keys(article.steam_history).length"
+          :history="article.steam_history" />
         <section v-if="article.steam_reviews?.length" class="article-steam-reviews">
           <strong>Свежие отзывы Steam</strong>
           <div class="steam-review-columns">

@@ -24,6 +24,7 @@ class PublicPagesController < ActionController::Base
     @game = Game.find_by(id: params[:id])
     return head :not_found unless @game
 
+    @noindex = true
     @title = @game.name
     @description = "Статистика и последние события игры #{@game.name} на Farmspot."
     @articles = public_articles.joins(:news_article_game).where(news_article_games: { game_id: @game.id }).recent.limit(24)

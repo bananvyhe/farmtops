@@ -42,10 +42,6 @@ class PublicAssetsController < ActionController::Base
       )
     end
 
-    sitemap_games.limit(50_000 - urls.size).each do |game|
-      urls << sitemap_entry(path: "/games/#{game.id}", lastmod: game.updated_at, priority: "0.6", changefreq: "weekly")
-    end
-
     <<~XML
       <?xml version="1.0" encoding="UTF-8"?>
       <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
@@ -64,14 +60,6 @@ class PublicAssetsController < ActionController::Base
       .where.not(translated_at: nil)
       .recent
       .limit(50_000)
-  end
-
-  def sitemap_games
-    Game.joins(news_article_games: :news_article)
-      .where(news_articles: { translation_status: "translated" })
-      .where.not(news_articles: { translated_at: nil })
-      .where.not(news_articles: { news_source_id: NewsSource.blocked_source_ids })
-      .distinct.order(:id)
   end
 
   def sitemap_entry(path:, lastmod:, priority:, changefreq:)
