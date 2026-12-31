@@ -62,6 +62,53 @@ class GameIntelligenceGameMatcherTest < ActiveSupport::TestCase
     assert_equal target, news.reload.news_article_game.game
   end
 
+  test "recognizes a numbered sequel even when only the original is in the catalog" do
+    original = game("Aion")
+    game("RuneScape")
+    news = article("Обзор MMO за 2026 год: Aion 2, RuneScape 4 (октябрь 2026)")
+    GameIntelligence::GameMatcher.new(article: news).call
+    matched = news.reload.news_article_game.game
+    assert_equal "Aion 2", matched.name
+    assert_not_equal original, matched
+  end
+
+  test "leaves corporate news for review instead of linking a company as a game" do
+    NewsSource.create!(name: "MassivelyOP", base_url: "https://massivelyop.com")
+    game("Massively")
+    news = article("Massively studio announces layoffs")
+    GameIntelligence::GameMatcher.new(article: news).call
+    assert_nil news.reload.news_article_game
+    assert news.game_match_review.pending?
+  end
+
+  test "ignores a publication alias even without corporate keywords" do
+    NewsSource.create!(name: "MassivelyOP", base_url: "https://massivelyop.com")
+    game("Massively")
+    news = article("Massively")
+    GameIntelligence::GameMatcher.new(article: news).call
+    assert_nil news.reload.news_article_game
+    assert news.game_match_review.pending?
+  end
+
+  test "ignores publishers from stored Steam metadata" do
+    target = game("Example Adventure")
+    source = GameDataSource.create!(key: "steam", name: "Steam")
+    target.game_source_profiles.create!(game_data_source: source, external_id: "123",
+      metadata: { "store_details" => { "publishers" => ["Example Publisher"] } })
+    game("Example Publisher")
+    news = article("Example Publisher")
+    GameIntelligence::GameMatcher.new(article: news).call
+    assert_nil news.reload.news_article_game
+  end
+
+  test "reuses an existing numbered game" do
+    game("Aion")
+    sequel = game("Aion 2")
+    news = article("Aion 2 receives an update")
+    GameIntelligence::GameMatcher.new(article: news).call
+    assert_equal sequel, news.reload.news_article_game.game
+  end
+
   test "links the parent game for an explicitly named expansion" do
     parent = game("World of Warcraft")
     game("Forever")

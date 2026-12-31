@@ -94,7 +94,18 @@ module Api
       end
 
       def recognize
-        queued = GameMatchReview.find(params[:id]).request_recognition!
+        review = GameMatchReview.find(params[:id])
+        article = review.news_article
+        unless GameIntelligence::CompanyNewsContext.call(article.source_title.presence || article.title) ||
+            GameIntelligence::AddonGameContext.new(title: article.source_title.presence || article.title,
+            preview: article.source_preview_text.presence || article.preview_text).addon?
+          game = GameIntelligence::NumberedGameTitle.new(title: article.source_title.presence || article.title).resolve
+          if game && review.pending?
+            review.resolve!(game)
+            return render json: { queued: false, resolved: true }
+          end
+        end
+        queued = review.request_recognition!
         render json: { queued: queued }
       end
 

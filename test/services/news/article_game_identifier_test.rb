@@ -156,6 +156,27 @@ class News::ArticleGameIdentifierTest < ActiveSupport::TestCase
     assert_equal "unknown", article.news_article_game.identified_game_name
   end
 
+  test "corrects a recognizer that returns the original instead of the sequel" do
+    Game.create!(name: "Aion", slug: "aion")
+    article = build_article
+    article.update!(source_title: "Обзор MMO за 2026 год: Aion 2, RuneScape 4 (октябрь 2026)")
+    result = News::GameIdentification::Result.new(status: "ok", identified_game_name: "Aion", confidence: 1.0)
+    News::ArticleGameIdentifier.new(article: article, client: FakeClient.new(result)).call
+
+    assert_equal "Aion 2", article.reload.news_article_game.game.name
+  end
+
+  test "does not link company names returned by the recognizer" do
+    NewsSource.create!(name: "MassivelyOP", base_url: "https://massivelyop.com")
+    article = build_article
+    article.update!(source_title: "Massively")
+    result = News::GameIdentification::Result.new(status: "ok", identified_game_name: "Massively", confidence: 1.0)
+    News::ArticleGameIdentifier.new(article: article, client: FakeClient.new(result)).call
+
+    assert_nil article.reload.news_article_game.game
+    assert_equal "unknown", article.news_article_game.identified_game_name
+  end
+
   test "stores an uncertain result without linking the article to a game" do
     article = build_article
     result = News::GameIdentification::Result.new(

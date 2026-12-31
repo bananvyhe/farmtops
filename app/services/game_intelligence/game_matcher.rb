@@ -14,6 +14,17 @@ module GameIntelligence
     end
 
     def call
+      return if article.news_article_game.present? || article.game_match_review.present?
+
+      if CompanyNewsContext.call(article.source_title.presence || article.title)
+        article.with_lock do
+          return if article.reload.news_article_game.present? || article.game_match_review.present?
+
+          article.create_game_match_review!(candidates: [])
+        end
+        return
+      end
+
       context = AddonGameContext.new(title: article.source_title.presence || article.title,
         preview: article.source_preview_text.presence || article.preview_text)
       if context.addon?
@@ -28,6 +39,17 @@ module GameIntelligence
           else
             article.create_game_match_review!(candidates: [], recognition_requested_at: Time.current)
           end
+        end
+        return
+      end
+
+      if (game = NumberedGameTitle.new(title: article.source_title.presence || article.title).resolve)
+        article.with_lock do
+          return if article.reload.news_article_game.present? || article.game_match_review.present?
+
+          article.create_news_article_game!(game: game, request_id: "matcher:#{article.id}",
+            identified_game_name: game.name, slug: game.slug, confidence: 1,
+            model: "numbered_title", raw_response: { "basis" => "numbered_game_title" })
         end
         return
       end
@@ -84,8 +106,12 @@ module GameIntelligence
       preview = normalize(article.source_preview_text.presence || article.preview_text)
       body = normalize(article.source_body_text.presence || article.body_text)
       candidates = []
+      non_game_names = NonGameNames.new
       Game.includes(:game_aliases).find_each do |game|
-        names = [game.name, *game.game_aliases.map(&:name)].map { |name| normalize(name) }.reject(&:blank?).uniq
+        next if non_game_names.include?(game.name)
+
+        names = [game.name, *game.game_aliases.map(&:name)].reject { |name| non_game_names.include?(name) }
+          .map { |name| normalize(name) }.reject(&:blank?).uniq
         score = names.map do |name|
           if title == name
             1.0

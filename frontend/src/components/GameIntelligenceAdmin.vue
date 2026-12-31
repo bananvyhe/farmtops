@@ -129,7 +129,7 @@ onMounted(load)
       <RouterLink :to="'/news/' + review.article_id">{{ review.title }}</RouterLink>
       <span v-if="review.recognized_name"> · Распознано: {{ review.recognized_name }}</span>
       <span v-if="review.recognition_error" class="error"> · {{ review.recognition_error }}</span>
-      <v-btn size="small" v-if="!review.ambiguous" @click="save('recognize/' + review.id)">Отправить на распознавание</v-btn>
+      <v-btn size="small" @click="save('recognize/' + review.id)">{{ review.ambiguous ? 'Проверить название' : 'Отправить на распознавание' }}</v-btn>
       <v-btn size="small" v-for="candidate in review.candidates" :key="candidate.game_id"
         @click="save('review/' + review.id, { game_id: candidate.game_id })">
         {{ candidate.name }} ({{ candidate.score }})
