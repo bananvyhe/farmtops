@@ -30,11 +30,10 @@ class News::GameIdentificationClientTest < ActiveSupport::TestCase
     end
 
     fake_http = Object.new
+    captured_headers = nil
     fake_http.define_singleton_method(:request) do |request|
       captured_payload = JSON.parse(request.body)
-      assert_equal "secret", request["X-Game-Id-Token"]
-      assert_equal "secret", request["X-Translation-Token"]
-      assert_equal "Bearer secret", request["Authorization"]
+      captured_headers = [request["X-Game-Id-Token"], request["X-Translation-Token"], request["Authorization"]]
       response
     end
 
@@ -57,6 +56,7 @@ class News::GameIdentificationClientTest < ActiveSupport::TestCase
     end
 
     assert_equal 987, captured_payload["article_id"]
+    assert_equal ["secret", "secret", "Bearer secret"], captured_headers
     assert_equal "req-1", captured_payload["request_id"]
     assert_equal "Elden Ring launches expansion", captured_payload["title"]
     assert_equal "A new expansion arrives.", captured_payload["preview_text"]
